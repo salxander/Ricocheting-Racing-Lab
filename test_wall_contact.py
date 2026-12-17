@@ -18,9 +18,33 @@ class TestWallContact(unittest.TestCase):
         clean = corner_run((215, 215, 480, 285), False)
         assisted = corner_run((215, 233, 600, 175), True)
         self.assertEqual(clean["steps"], 36)
-        self.assertEqual(assisted["steps"], 35)
+        self.assertEqual(assisted["steps"], 36)
         self.assertEqual(assisted["contacts"], 1)
         self.assertGreater(assisted["energy_lost"], 0)
+
+    def test_923_scrape_moves_and_groups_contacts(self):
+        from track import Track
+        track = Track(generate(923))
+        state = WallContact(track)
+        car = Car(*track.starting_position, track.starting_angle, None)
+        events = ticks = 0
+        for _ in range(1200):
+            hit = state.step(car, 1, .1, 1/60)
+            if hit:
+                events += int(hit["new_contact"])
+                ticks += 1
+            self.assertFalse(track.check_collision(car))
+            self.assertFalse(car.ground_speed(1/60) < 1 and car.speed > 100)
+        self.assertGreater(events, 0)
+        self.assertLess(events, ticks//5)
+
+    def test_capsule_clearance(self):
+        from wall_contact import body_of, touch, Vector2
+        car = Car(0, 0, 0, None)
+        body = body_of(car)
+        self.assertIsNone(touch(body, (Vector2(19,9), Vector2(21,9))))
+        self.assertIsNotNone(touch(body, (Vector2(19,0), Vector2(21,0))))
+        self.assertIsNotNone(touch(body, (Vector2(0,-40), Vector2(0,40))))
 
     def test_layout_is_seeded_and_validated(self):
         a = generate(920)
@@ -54,7 +78,14 @@ class TestWallContact(unittest.TestCase):
         state.step(car, 0, 0, 1/60)
         self.assertLess(car.x, 79)
 
-    def test_contact_does_not_end_attempt_or_credit_gate(self):
+    def test_gate_uses_resolved_path_in_forward_direction(self):
+        checkpoints = [((10, -2), (10, 2)), ((0, -2), (0, 2))]
+        car = Car(11, 3, 0, None)
+        self.assertFalse(car.check_checkpoint(checkpoints, [(11, 0), (9, 0)]))
+        self.assertTrue(car.check_checkpoint(checkpoints, [(9, 3), (9, 0), (11, 0), (11, 3)]))
+        self.assertEqual(car.next_checkpoint, 1)
+
+    def test_wall_impact_is_recoverable_and_does_not_create_a_gate(self):
         layout = build_layout(TrackSettings("figure_eight"))
         a = RacingEnv(layout)
         b = RacingEnv(layout, recoverable_walls=True)

@@ -1,0 +1,21 @@
+training_steps,selected,track,circuit_seed,walls,driver,heading_offset,lateral_offset,steps,seconds,laps,gates,contacts,energy_lost,first_contact_s,two_lap_s,outcome,clean,finished
+20480,True,Generated circuit · 200,200,terminate,PPO,0,0,1423,23.716666666666665,2,34,0,0.0,,19.616666666666667,Time limit,True,True
+20480,True,Generated circuit · 201,201,terminate,PPO,0,0,1393,23.216666666666665,2,33,0,0.0,,19.5,Time limit,True,True
+40960,True,Generated circuit · 200,200,terminate,PPO,0,0,1423,23.716666666666665,2,38,0,0.0,,17.466666666666665,Time limit,True,True
+40960,True,Generated circuit · 201,201,terminate,PPO,0,0,1393,23.216666666666665,2,38,0,0.0,,17.316666666666666,Time limit,True,True
+61440,False,Generated circuit · 200,200,terminate,PPO,0,0,1423,23.716666666666665,2,41,0,0.0,,16.45,Time limit,True,True
+61440,False,Generated circuit · 201,201,terminate,PPO,0,0,73,1.2166666666666666,0,0,0,0.0,,,Crash,False,False
+81920,True,Generated circuit · 200,200,terminate,PPO,0,0,1423,23.716666666666665,3,42,0,0.0,,15.966666666666667,Time limit,True,True
+81920,True,Generated circuit · 201,201,terminate,PPO,0,0,1393,23.216666666666665,3,42,0,0.0,,15.85,Time limit,True,True
+102400,False,Generated circuit · 200,200,terminate,PPO,0,0,1423,23.716666666666665,2,41,0,0.0,,16.28333333333333,Time limit,True,True
+102400,False,Generated circuit · 201,201,terminate,PPO,0,0,1393,23.216666666666665,2,41,0,0.0,,16.216666666666665,Time limit,True,True
+122880,False,Generated circuit · 200,200,terminate,PPO,0,0,1423,23.716666666666665,3,42,0,0.0,,16.083333333333332,Time limit,True,True
+122880,False,Generated circuit · 201,201,terminate,PPO,0,0,1393,23.216666666666665,2,41,0,0.0,,16.03333333333333,Time limit,True,True
+143360,True,Generated circuit · 200,200,terminate,PPO,0,0,1423,23.716666666666665,3,44,0,0.0,,15.333333333333334,Time limit,True,True
+143360,True,Generated circuit · 201,201,terminate,PPO,0,0,1393,23.216666666666665,3,44,0,0.0,,15.133333333333333,Time limit,True,True
+163840,True,Generated circuit · 200,200,terminate,PPO,0,0,1423,23.716666666666665,3,45,0,0.0,,15.166666666666666,Time limit,True,True
+163840,True,Generated circuit · 201,201,terminate,PPO,0,0,1393,23.216666666666665,3,44,0,0.0,,14.933333333333334,Time limit,True,True
+184320,True,Generated circuit · 200,200,terminate,PPO,0,0,1423,23.716666666666665,3,44,0,0.0,,15.166666666666666,Time limit,True,True
+184320,True,Generated circuit · 201,201,terminate,PPO,0,0,1393,23.216666666666665,3,44,0,0.0,,14.916666666666666,Time limit,True,True
+204800,False,Generated circuit · 200,200,terminate,PPO,0,0,1423,23.716666666666665,3,44,0,0.0,,15.25,Time limit,True,True
+204800,False,Generated circuit · 201,201,terminate,PPO,0,0,1393,23.216666666666665,3,44,0,0.0,,15.0,Time limit,True,True

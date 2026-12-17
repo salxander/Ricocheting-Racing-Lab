@@ -4,6 +4,7 @@ import numpy as np
 import pygame
 
 from configs import GRASS, ASPHALT, BOUNDARY, FINISH_LINE, SCREEN_HEIGHT, SCREEN_WIDTH
+from wall_contact import body_of, touch
 from geometry import midpoint, segment_intersection
 
 
@@ -105,36 +106,13 @@ class Track:
         left, right = x - radius, x + radius
         top, bottom = y - radius, y + radius
 
-        car_edges = None
-
-        for wall, bounds in zip(self.walls, self.wall_bounds):
-
-            min_x, max_x, min_y, max_y = bounds
-
-            # Broad phase
-            if (
-                right < min_x
-                or left > max_x
-                or bottom < min_y
-                or top > max_y
-            ):
-                continue
-
-            # Narrow phase
-            if car_edges is None:
-                car_edges = self.generate_walls(
-                    vehicle.get_corners()
-                )
-
-            for car_start, car_end in car_edges:
-
-                if segment_intersection(
-                    car_start, car_end, *wall
-                ) is not None:
+        body = body_of(vehicle)
+        for (a,b), (x1,x2,y1,y2) in zip(self.walls,self.wall_bounds):
+            if right >= x1 and left <= x2 and bottom >= y1 and top <= y2:
+                if touch(body, (pygame.Vector2(a),pygame.Vector2(b))):
                     return True
-
         return False
-    
+
     def batch_collisions(self, vehicles, car_width, car_height):
 
         if not vehicles:
@@ -193,4 +171,8 @@ class Track:
         )
 
         # Determine whether each car hit any wall
-        return np.any(collisions, axis=1)
+        result = np.any(collisions, axis=1)
+        # The oriented rectangle is a broad phase for the smaller capsule.
+        for i in np.flatnonzero(result):
+            result[i] = self.check_collision(vehicles[i])
+        return result

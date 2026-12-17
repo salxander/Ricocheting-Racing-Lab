@@ -198,19 +198,14 @@ def update_population(population, track, dt, brain_batch, *, speed_scale=MAX_SPE
 
 def draw_debug(screen, vehicle, track):
 
-    corners = vehicle.get_corners()
-
-    # Draw collision boundaries
-    pygame.draw.lines(
-        screen,
-        (255, 255, 0),
-        True,
-        corners,
-        1
-    )
-
-    for corner in corners:
-        pygame.draw.circle(screen, (255, 0, 0), corner, 4)
+    from wall_contact import body_of
+    a, b, radius = body_of(vehicle)
+    for end in (a,b):
+        pygame.draw.circle(screen, (255, 255, 0), end, radius, 1)
+    if a != b:
+        side = (b-a).normalize().rotate(90)*radius
+        for offset in (side,-side):
+            pygame.draw.line(screen, (255,255,0), a+offset,b+offset)
 
     # Draw sensors
     sensors = vehicle.get_sensors(track.walls)

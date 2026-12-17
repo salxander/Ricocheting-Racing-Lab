@@ -80,3 +80,7 @@ V2.1 added six circuits and configurable car dimensions, grip and controls. V2.2
 Run `python main.py circuit drive --seed 923` to drive. Use W/S for power and braking, A/D to steer, R to restart and C to change the camera. Add `--crash-rules` for a clean run. The original rectangular car and solver are preserved in the commit that introduced this section.
 
 The [V2.4 pilot data](evidence/v24.csv) cover five standing starts on each of four layouts. With the original geometry, clean PPO finished 15/20 under crash rules. Fine-tuning the seed-42 policy for up to 204,800 steps on seeds 100–107 selected the 61,440-step model using circuits 200 and 201. It completed 11/20 under recoverable rules. On 923 only one of five attempts finished. Contact counts in this archive measure ticks touching a wall. The [original corner trial](evidence/v24-corner.json) took 36 ticks clean and 35 with a wall redirect across 8,064 candidate lines per mode.
+
+## Rounded car and contact-aware racing lines
+
+The new comparison evaluates two racing-line planners and two PPO policies across 40 matched standing starts. It records every lap, every gate at the common time limit and every distinct wall impact. Read the [implementation, reproduction steps and results](RACING_LINES.md).

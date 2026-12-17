@@ -49,10 +49,10 @@ class LabEnv(DriverEnv):
 
     def step(self, action):
         obs, reward, done, timeout, info = super().step(action)
-        if self.random_start and self.recoverable_walls:
+        if self.random_start:
             # In the racing experiment, time and lost momentum are the
             # cost of contact. Pay for quicker laps however they are driven.
-            hit = info["contact"]
+            hit = info.get("contact")
             if hit:
                 reward += cfg.COLLISION_PENALTY * min(1., hit["impact_speed"] / self.physics.max_speed)
             if self.car.lap_time == 0 and self.reference_lap:
@@ -80,7 +80,7 @@ def measure(layout, contact, predictors, starts):
                     obs, _, crashed, timed_out, info = env.step(controller(obs, env.car))
                     hit = info.get("contact")
                     if hit:
-                        count += 1
+                        count += int(hit['new_contact'])
                         loss += hit["energy_lost"]
                         if first_contact is None:
                             first_contact = env.steps * cfg.FIXED_DT
@@ -155,10 +155,10 @@ def benchmark(out, source, seeds, *, new_model=None):
                                      encoding="utf-8")
 
 
-def train(out, source, steps):
+def train(out, source, steps, *, contact=True):
     if out.exists():
         raise FileExistsError(f"Output already exists: {out}")
-    env = LabEnv([generate(seed) for seed in TRAIN_SEEDS], contact=True, random_start=True)
+    env = LabEnv([generate(seed) for seed in TRAIN_SEEDS], contact=contact, random_start=True)
     valid = [generate(seed) for seed in VALIDATION_SEEDS]
     warm = PPO.load(source, device="cpu")
     if warm.observation_space.shape != env.observation_space.shape:
@@ -167,7 +167,7 @@ def train(out, source, steps):
                 n_steps=2048, gamma=warm.gamma, policy_kwargs=warm.policy_kwargs)
     model.policy.load_state_dict(warm.policy.state_dict())
     model.contact_training = dict(version=1, track_seeds=TRAIN_SEEDS, validation=VALIDATION_SEEDS,
-                                  source_steps=warm.num_timesteps, walls="contact")
+                                  source_steps=warm.num_timesteps, walls="contact" if contact else "terminate")
     out.mkdir(parents=True)
     logs, best = [], None
     try:
@@ -177,7 +177,7 @@ def train(out, source, steps):
                 continue
             checks = []
             for layout in valid:
-                results, _ = measure(layout, True, {"Contact PPO": actor(model)}, ((0, 0),))
+                results, _ = measure(layout, contact, {"PPO": actor(model)}, ((0, 0),))
                 checks.extend(results)
             score = (sum(r["finished"] for r in checks),
                      -sum(r["two_lap_s"] or 999 for r in checks),
@@ -196,7 +196,7 @@ def train(out, source, steps):
     table(out / "validation.csv", logs)
 
 
-def drive_window(layout, contact, model):
+def drive_window(layout, contact, model, planner=None):
     pygame.init()
     env = LabEnv([layout], contact=contact)
     try:
@@ -204,7 +204,7 @@ def drive_window(layout, contact, model):
         clock = pygame.time.Clock()
         paused, follow = False, True
         obs, _ = env.reset()
-        predict = actor(model) if model else None
+        predict = planner if planner is not None else actor(model) if model else None
         hits = 0
         while True:
             for event in pygame.event.get():
@@ -223,11 +223,11 @@ def drive_window(layout, contact, model):
                 action = predict(obs, env.car) if predict else (
                     int(keys[pygame.K_w])-int(keys[pygame.K_s]), int(keys[pygame.K_a])-int(keys[pygame.K_d]))
                 obs, _, crashed, timeout, info = env.step(action)
-                hits += info.get("contact") is not None
+                hits += int(bool(info.get('contact') and info['contact']['new_contact']))
                 paused = crashed or timeout
             camera = Camera.for_track(env.track, screen.get_size(), env.car if follow else None)
             camera.draw(screen, env.track, env.car, [])
-            pygame.display.set_caption(f"{layout.title} | {env.car.speed:.0f} px/s | Laps {env.car.laps} | "
+            pygame.display.set_caption(f"{layout.title} | {env.car.ground_speed(cfg.FIXED_DT):.0f} px/s | Laps {env.car.laps} | "
                                        f"Contacts {hits} | R restart   C camera   Space pause")
             pygame.display.flip()
             clock.tick(cfg.FPS)
@@ -244,7 +244,9 @@ def main(argv=None):
     choice.add_argument("--seed", type=int)
     choice.add_argument("--track", choices=NEW_TRACKS)
     watch.add_argument("--crash-rules", action="store_true")
-    watch.add_argument("--model", type=Path)
+    driver = watch.add_mutually_exclusive_group()
+    driver.add_argument("--model", type=Path)
+    driver.add_argument("--planner", choices=("clean", "contact"))
     bench = modes.add_parser("benchmark")
     bench.add_argument("--out", type=Path, required=True)
     bench.add_argument("--source", type=Path, default=SOURCE)
@@ -253,6 +255,7 @@ def main(argv=None):
     pilot = modes.add_parser("train")
     pilot.add_argument("--out", type=Path, required=True)
     pilot.add_argument("--source", type=Path, default=SOURCE)
+    pilot.add_argument("--crash-rules", action="store_true")
     pilot.add_argument("--steps", type=int, default=204800)
     corner = modes.add_parser("corner", help="Compare clean and wall-assisted lines through one corner")
     corner.add_argument("--out", type=Path, required=True)
@@ -266,8 +269,17 @@ def main(argv=None):
                 layout = SimpleNamespace(**vars(build_layout(spec)), max_steps=time_limit(spec))
             else:
                 layout = generate(args.seed if args.seed is not None else TEST_SEEDS[0])
-            drive_window(layout, not args.crash_rules,
-                         PPO.load(args.model, device="cpu") if args.model else None)
+            contact = not args.crash_rules
+            planner = None
+            if args.planner:
+                from line_driver import LineDriver
+                from line_search import evolve
+                contact = args.planner == "contact"
+                if contact and args.crash_rules:
+                    parser.error("The contact planner requires recoverable walls.")
+                planner = LineDriver(layout, evolve(layout, contact))
+            drive_window(layout, contact, PPO.load(args.model, device="cpu") if args.model else None,
+                         planner=planner)
         elif args.mode == "benchmark":
             benchmark(args.out, args.source, args.seeds, new_model=args.new_model)
         elif args.mode == "corner":
@@ -276,6 +288,6 @@ def main(argv=None):
         else:
             if args.steps < 2048 or args.steps % 2048:
                 parser.error("Use a positive multiple of 2048 training steps.")
-            train(args.out, args.source, args.steps)
+            train(args.out, args.source, args.steps, contact=not args.crash_rules)
     except (OSError, ValueError) as error:
         parser.error(str(error))

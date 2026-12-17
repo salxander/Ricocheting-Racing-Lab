@@ -29,9 +29,12 @@ class Car:
     def surface(self):
         # Training, evaluation and invisible cars need no Pygame resources.
         surface = pygame.Surface((self.physics.length, self.physics.width), pygame.SRCALPHA)
-        surface.fill(self.color)
-        pygame.draw.rect(surface, (255, 255, 255), (0, 0, self.physics.length // 4, self.physics.width))
+        pygame.draw.rect(surface, self.color, surface.get_rect(), border_radius=min(surface.get_size())//2)
+        pygame.draw.circle(surface, (255,255,255), (self.physics.length//4,self.physics.width//2), max(1,self.physics.width//6))
         return surface
+
+    def ground_speed(self, dt):
+        return math.dist(self.previous_position, (self.x, self.y))/dt
 
     def update(self, throttle, steering, dt):
         physics = self.physics
@@ -70,16 +73,23 @@ class Car:
 
         
 
-    def check_checkpoint(self, checkpoints):
+    def check_checkpoint(self, checkpoints, path=None):
         endpoint_1, endpoint_2 = checkpoints[self.next_checkpoint]
+        previous = midpoint(*checkpoints[self.next_checkpoint-1])
+        gx, gy = endpoint_2[0]-endpoint_1[0], endpoint_2[1]-endpoint_1[1]
 
-        intersection = segment_intersection(
-            self.previous_position,
-            (self.x, self.y),
-            endpoint_1,
-            endpoint_2)
+        def side(point):
+            return gx*(point[1]-endpoint_1[1])-gy*(point[0]-endpoint_1[0])
 
-        if intersection is None:
+        approach = side(previous)
+        if path is None:
+            path = (self.previous_position, (self.x, self.y))
+        for a,b in zip(path,path[1:]):
+            if approach*(side(b)-side(a)) >= 0:
+                continue
+            if segment_intersection(a,b,endpoint_1,endpoint_2) is not None:
+                break
+        else:
             return False
 
         self.next_checkpoint = (self.next_checkpoint + 1) % len(checkpoints)

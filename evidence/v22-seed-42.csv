@@ -1,0 +1,5 @@
+track,method,starts,clean,median_progress,mean_progress,survived
+watkins_glen,baseline,20,0,0.07142857142857142,0.07142857142857142,0
+watkins_glen,ppo-finetuned,20,20,2.642857142857143,2.642857142857143,20
+road_america,baseline,20,0,0.125,0.125,0
+road_america,ppo-finetuned,20,20,2.5,2.5,20

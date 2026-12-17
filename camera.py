@@ -35,8 +35,13 @@ class Camera:
             pygame.draw.line(surface, color, self.point(a), self.point(b), 3 if active else 1)
         if len(trail) >= 2:
             pygame.draw.lines(surface, "#53d7aa", False, list(map(self.point, trail)), 2)
-        corners = list(map(self.point, car.get_corners()))
-        pygame.draw.polygon(surface, "#69fbbe" if car.alive else "#ff7468", corners)
-        pygame.draw.line(surface, "#ffffff", corners[2], corners[3], 2)
+        from wall_contact import body_of
+        a, b, radius = body_of(car)
+        color = "#69fbbe" if car.alive else "#ff7468"
+        r = max(1, round(radius*self.zoom))
+        pygame.draw.line(surface,color,self.point(a),self.point(b),2*r)
+        for point in (a,b):
+            pygame.draw.circle(surface,color,self.point(point),r)
+        pygame.draw.circle(surface,"#ffffff",self.point(a),max(1,r//3))
         if self.zoom < 0.6:
             pygame.draw.circle(surface, "#f2fff9", self.point((car.x, car.y)), 9, 1)

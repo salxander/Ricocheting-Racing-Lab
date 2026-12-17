@@ -60,12 +60,13 @@ class RacingEnv(gym.Env):
         self.steps += 1
 
         crossed = False
-        if not crashed and contact is None:
-            crossed = self.car.check_checkpoint(self.track.checkpoints)
+        if not crashed:
+            path = self.wall_contact.path if contact else None
+            crossed = self.car.check_checkpoint(self.track.checkpoints, path)
         lap_finished = crossed and self.car.next_checkpoint == 0
 
         # A crash ends this attempt without credit for crossing a wall.
-        current = self.progress if crashed or contact is not None else self._progress()
+        current = self.progress if crashed or (contact and not crossed) else self._progress()
         reward = calculate_reward(self.progress, current, crossed,
                                   lap_finished, FIXED_DT, crashed=crashed)
         if contact is not None:

@@ -29,19 +29,12 @@ def corner_run(params, contact, *, record=False):
                     if car.x >= brake_x and car.y >= accelerate_y else 1)
         steering = (max(-1, min(1, (90-car.angle)/9))
                     if car.x >= turn_x or car.angle > 3 else 0)
-        if contact:
-            hit = solver.step(car, throttle, steering, FIXED_DT)
-            if hit:
-                hits += 1
-                energy += hit["energy_lost"]
-        else:
-            car.update(throttle, steering, FIXED_DT)
-            corners = car.get_corners()
-            crossed_wall = any(segment_intersection(a,b,c,d)
-                               for a,b in zip(corners, corners[1:]+corners[:1])
-                               for c,d in WALLS)
-            if crossed_wall:
+        hit = solver.step(car, throttle, steering, FIXED_DT)
+        if hit:
+            if not contact:
                 return None
+            hits += int(hit["new_contact"])
+            energy += hit["energy_lost"]
         if record:
             frames.append(pose(car))
         if car.y <= EXIT[0][1]:
