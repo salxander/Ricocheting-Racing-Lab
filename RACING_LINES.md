@@ -92,7 +92,7 @@ python check_ranking.py results/screened/runs.csv --seeds 920 921 922 923 924 92
 
 ## Best-lap videos
 
-These Google Drive files currently require access from the owner.
+Anyone with the link can view these recordings in Google Drive.
 
 | Circuit | Driver | Best lap (s) | Video |
 | --- | --- | ---: | --- |
