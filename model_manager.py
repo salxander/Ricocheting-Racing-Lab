@@ -4,6 +4,7 @@ from pathlib import Path
 import numpy as np
 
 from neural_network import NeuralNetwork
+from physics import STANDARD, LEGACY, CarPhysics
 from configs import (
     NETWORK_SHAPE,
     POPULATION_SIZE,
@@ -130,6 +131,7 @@ class ModelManager:
             "population_size": len(brain_batch.weights[0]),
             "rng_state": json.dumps(rng.bit_generator.state),
             "track_name": self.track_name,
+            "physics": STANDARD.metadata(),
             "mutation_rate": MUTATION_RATE,
             "mutation_strength": MUTATION_STRENGTH,
             "fixed_dt": FIXED_DT,
@@ -157,6 +159,10 @@ class ModelManager:
             population_size = int(checkpoint["population_size"].item())
             layer_sizes = checkpoint["layer_sizes"].tolist()
             track_name = checkpoint["track_name"].item()
+            physics = (CarPhysics(**json.loads(checkpoint["physics"].item()))
+                       if "physics" in checkpoint else LEGACY)
+            if physics != STANDARD:
+                raise ValueError("Car physics changed since the evolution checkpoint.")
 
             if track_name != self.track_name:
                 raise ValueError(
@@ -226,3 +232,8 @@ class ModelManager:
 
         rng.bit_generator.state = state
         return brains, generation
+
+
+
+
+            

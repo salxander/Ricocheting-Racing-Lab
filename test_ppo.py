@@ -5,6 +5,7 @@ import random
 import tempfile
 import unittest
 from contextlib import redirect_stdout
+from itertools import combinations
 from pathlib import Path
 from threading import Event, get_ident
 from unittest.mock import patch
@@ -18,6 +19,8 @@ from neural_network import NeuralNetwork, NeuralNetworkBatch
 from ppo_driver import DriverEnv, TRACKS, train, drive, restore, torch, evaluate_reliability
 from ppo_evaluation import deterministic_driver, episode, rank, summarize
 import configs
+from geometry import segment_intersection
+from tracks.circuits import NEW_TRACKS
 
 
 class TestPPO(unittest.TestCase):
@@ -43,6 +46,22 @@ class TestPPO(unittest.TestCase):
             env.reset()
             env.steps = configs.MAX_STEPS - 1
             self.assertEqual(env.step([0, 0])[2:4], (False, True))
+
+    def test_unfamiliar_circuit_geometry(self):
+        for key, layout in NEW_TRACKS.items():
+            with self.subTest(track=key):
+                env = DriverEnv(layout)
+                self.addCleanup(env.close)
+                env.reset()
+                walls = env.track.walls
+                for a, b in combinations(walls, 2):
+                    if not set(a).intersection(b):
+                        self.assertIsNone(segment_intersection(*a, *b))
+                for gate in env.track.checkpoints:
+                    for wall in walls:
+                        if not set(gate).intersection(wall):
+                            self.assertIsNone(segment_intersection(*gate, *wall))
+                self.assertFalse(env.track.check_collision(env.car))
 
     def test_resume(self):
         full = train("figure_eight", self.path, 512, 23, rollout=256)

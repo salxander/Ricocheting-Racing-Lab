@@ -4,15 +4,20 @@ import numpy as np
 from gymnasium import spaces
 
 from car import Car
-from configs import ACTIVE_TRACK, FIXED_DT, MAX_SPEED, MAX_STEPS, SENSOR_ANGLES, SENSOR_LENGTH
+from configs import ACTIVE_TRACK, COLLISION_PENALTY, FIXED_DT, MAX_SPEED, MAX_STEPS, SENSOR_ANGLES, SENSOR_LENGTH
 from geometry import sensor_distances
 from reward_experiment import calculate_reward
 from track import Track
+from physics import STANDARD
 
 
 class RacingEnv(gym.Env):
-    def __init__(self, track_data=ACTIVE_TRACK):
+    def __init__(self, track_data=ACTIVE_TRACK, *, physics=STANDARD, max_steps=MAX_STEPS,
+                 recoverable_walls=False):
         super().__init__()
+        self.physics = physics
+        self.max_steps = max_steps
+        self.recoverable_walls = recoverable_walls
         self.track = Track(track_data)
         # Actions are throttle and steering. Observations end with speed.
         self.action_space = spaces.Box(-1.0, 1.0, (2,), dtype=np.float32)
@@ -25,7 +30,7 @@ class RacingEnv(gym.Env):
         readings[:len(SENSOR_ANGLES)] = sensor_distances(
             self.car, self.track.wall_array, SENSOR_ANGLES, SENSOR_LENGTH
         )
-        readings[len(SENSOR_ANGLES)] = self.car.speed / MAX_SPEED
+        readings[len(SENSOR_ANGLES)] = min(self.car.speed / MAX_SPEED, 1.0)
         return readings
 
     def _progress(self):
@@ -35,31 +40,44 @@ class RacingEnv(gym.Env):
     def reset(self, *, seed=None, options=None):
         super().reset(seed=seed)
         self.car = Car(*self.track.starting_position,
-                       self.track.starting_angle, (0, 255, 0))
+                       self.track.starting_angle, (0, 255, 0), self.physics)
         self.steps = 0
+        if self.recoverable_walls:
+            from wall_contact import WallContact
+            self.wall_contact = WallContact(self.track)
         self.progress = self._progress()
         return self._observe(), {}
 
     def step(self, action):
         throttle, steering = map(float, action)
-        self.car.update(throttle, steering, FIXED_DT)
+        if self.recoverable_walls:
+            contact = self.wall_contact.step(self.car, throttle, steering, FIXED_DT)
+            crashed = False
+        else:
+            self.car.update(throttle, steering, FIXED_DT)
+            crashed = bool(self.track.check_collision(self.car))
+            contact = None
         self.steps += 1
 
-        crashed = bool(self.track.check_collision(self.car))
         crossed = False
-        if not crashed:
+        if not crashed and contact is None:
             crossed = self.car.check_checkpoint(self.track.checkpoints)
         lap_finished = crossed and self.car.next_checkpoint == 0
 
         # A crash ends this attempt without credit for crossing a wall.
-        current = self.progress if crashed else self._progress()
+        current = self.progress if crashed or contact is not None else self._progress()
         reward = calculate_reward(self.progress, current, crossed,
                                   lap_finished, FIXED_DT, crashed=crashed)
+        if contact is not None:
+            # Scale the existing crash penalty by normal impact speed.
+            reward -= COLLISION_PENALTY * min(1.0, contact["impact_speed"] / self.physics.max_speed)
         self.progress = current
 
         terminated = crashed
-        truncated = self.steps >= MAX_STEPS and not terminated
+        truncated = self.steps >= self.max_steps and not terminated
         info = {"laps": self.car.laps, "progress": current, "crashed": crashed}
+        if self.recoverable_walls:
+            info["contact"] = contact
         return self._observe(), float(reward), terminated, truncated, info
 
 

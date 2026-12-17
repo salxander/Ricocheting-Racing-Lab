@@ -1,4 +1,6 @@
 from typing import Any, cast
+import json
+from physics import CarPhysics, STANDARD, LEGACY
 import numpy as np
 
 from configs import (
@@ -26,6 +28,7 @@ class NeuralNetwork:
     def copy(self):
         """Copy the parameters without drawing new random numbers."""
         child = self.__class__.__new__(self.__class__)
+        child.training_physics = getattr(self, "training_physics", STANDARD)
         child.layer_sizes = self.layer_sizes.copy()
         child.weights = [w.copy() for w in self.weights]
         child.biases = [b.copy() for b in self.biases]
@@ -36,7 +39,7 @@ class NeuralNetwork:
         for weight, bias in zip(self.weights, self.biases):
             activation = np.tanh(activation @ weight.T + bias)
         return activation
-
+    
     def mutate(self, rng, mutation_rate, mutation_strength):
         for parameter in self.weights + self.biases:
             mask_weights = rng.random(parameter.shape) < mutation_rate
@@ -51,6 +54,8 @@ class NeuralNetwork:
             network = cls.__new__(cls)
 
             network.layer_sizes = model["layer_sizes"].tolist()
+            network.training_physics = (CarPhysics(**json.loads(model["physics"].item()))
+                                        if "physics" in model else LEGACY)
             network.weights = []
             network.biases = []
 
@@ -87,7 +92,8 @@ class NeuralNetwork:
     def save(self, filepath):
 
         data = {
-            "layer_sizes": np.asarray(self.layer_sizes)
+            "layer_sizes": np.asarray(self.layer_sizes),
+            "physics": getattr(self, "training_physics", STANDARD).metadata()
         }
 
         for i, (weights, biases) in enumerate(
@@ -107,7 +113,7 @@ class NeuralNetworkBatch:
 
         self.weights = []
         self.biases = []
-
+        
 
         for i in range(layer_count):
 
@@ -134,6 +140,10 @@ class NeuralNetworkBatch:
             np.tanh(activation, out=activation)
 
         return activation
+    
+
+
+
 
 
 if __name__ == "__main__":

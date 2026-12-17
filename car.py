@@ -1,27 +1,15 @@
 import math
 from functools import cached_property
 import pygame
-import numpy as np
-
 from geometry import rotate_point, segment_intersection, midpoint, ray_intersection
-from configs import (
-    ACCELERATION,
-    BRAKE_POWER,
-    CAR_HEIGHT,
-    CAR_RADIUS,
-    CAR_WIDTH,
-    FRICTION,
-    MAX_LATERAL_ACCELERATION,
-    MAX_SPEED,
-    MAX_STEERING_ANGLE,
-    SENSOR_ANGLES,
-    SENSOR_LENGTH,
-    WHEELBASE,
-)
+from configs import MAX_SPEED, SENSOR_ANGLES, SENSOR_LENGTH
+from physics import STANDARD
 
 class Car:
 
-    def __init__(self, x, y, angle, color):
+    def __init__(self, x, y, angle, color, physics=STANDARD):
+        self.physics = physics
+        self.controls = (0.0, 0.0)
         self.x = x
         self.y = y
         self.angle = angle
@@ -35,33 +23,36 @@ class Car:
         self.alive = True
         self.fitness = 0.0
         self.last_lap_time = None
-        self.radius = CAR_RADIUS
+        self.radius = math.hypot(physics.length / 2, physics.width / 2)
 
     @cached_property
     def surface(self):
         # Training, evaluation and invisible cars need no Pygame resources.
-        surface = pygame.Surface((CAR_WIDTH, CAR_HEIGHT), pygame.SRCALPHA)
+        surface = pygame.Surface((self.physics.length, self.physics.width), pygame.SRCALPHA)
         surface.fill(self.color)
-        pygame.draw.rect(surface, (255, 255, 255), (0, 0, 10, CAR_HEIGHT))
+        pygame.draw.rect(surface, (255, 255, 255), (0, 0, self.physics.length // 4, self.physics.width))
         return surface
+
     def update(self, throttle, steering, dt):
+        physics = self.physics
+        self.controls = (throttle, steering)
         self.previous_position = (self.x, self.y)
         self.lap_time += dt  # Update lap time
-
+        
         if throttle > 0:
-            self.speed += ACCELERATION * throttle * dt  # Increase speed
+            self.speed += physics.acceleration * throttle * dt
         elif throttle < 0:
-            self.speed += BRAKE_POWER * throttle * dt  # Decrease speed
+            self.speed += physics.brake_power * throttle * dt
         else:
-            self.speed -= FRICTION * dt  # Apply friction when no throttle is applied
+            self.speed -= physics.friction * dt
 
-        self.speed = max(0, min(self.speed, MAX_SPEED))  # Clamp speed between 0 and MAX_SPEED
-
+        self.speed = max(0, min(self.speed, physics.max_speed))
+         
         # Calculate steering angle and angular velocity
-        steering_angle = math.radians(steering * MAX_STEERING_ANGLE)
+        steering_angle = math.radians(steering * physics.steering)
         if self.speed > 0:
-            angular_velocity = (self.speed / WHEELBASE) * math.tan(steering_angle)
-            max_angular_velocity = MAX_LATERAL_ACCELERATION / self.speed
+            angular_velocity = (self.speed / physics.wheelbase) * math.tan(steering_angle)
+            max_angular_velocity = physics.grip / self.speed
             angular_velocity = math.copysign(min(abs(angular_velocity), max_angular_velocity), angular_velocity)
         else:
             angular_velocity = 0
@@ -69,13 +60,15 @@ class Car:
         # Update car angle based on angular velocity
         self.angle += math.degrees(angular_velocity) * dt
 
+        
 
         radians = math.radians(self.angle)
         velocity = self.speed * math.cos(radians), self.speed * math.sin(radians)  # polar to cartesian
-
+        
         self.x += velocity[0] * dt
         self.y -= velocity[1] * dt  # Subtract because the y-axis is inverted in Pygame
 
+        
 
     def check_checkpoint(self, checkpoints):
         endpoint_1, endpoint_2 = checkpoints[self.next_checkpoint]
@@ -101,7 +94,7 @@ class Car:
             self.lap_time = 0.0
 
         return True
-
+        
 
     def draw(self, screen):
         rotated_car = pygame.transform.rotate(self.surface, self.angle)
@@ -112,8 +105,8 @@ class Car:
 
     def get_corners(self):
         """Get the corners of the car's bounding box."""
-        half_length = CAR_WIDTH / 2
-        half_width = CAR_HEIGHT / 2
+        half_length = self.physics.length / 2
+        half_width = self.physics.width / 2
 
         # Define the corners relative to the center of the car
         corners = [
@@ -134,6 +127,7 @@ class Car:
             rotated_corners.append(translated_corner)
 
         return rotated_corners
+
 
 
     def reset(self, x, y, angle):
@@ -200,7 +194,7 @@ class Car:
 
             observation.append(closest)
 
-        observation.append(self.speed / MAX_SPEED)
+        observation.append(min(self.speed / MAX_SPEED, 1.0))
 
         return observation
 
@@ -230,3 +224,4 @@ class Car:
         progress = max(0, min(1, progress))
 
         return 1000 * (completed + progress)
+

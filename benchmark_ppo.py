@@ -1,4 +1,4 @@
-"""Benchmark a trusted checkpoint. Run 60 trials by default."""
+"""Benchmark a trusted checkpoint. Without options, run the 60 demo cases."""
 import argparse
 import csv
 from contextlib import ExitStack
@@ -47,7 +47,7 @@ def benchmark(model, track, starts, limits, out, trace_path=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--track", choices=TRACKS, default="figure_eight")
-    parser.add_argument("--model", type=Path, required=True)
+    parser.add_argument("--model", type=Path, default=Path("demo.zip"))
     parser.add_argument("--out", type=Path, default=Path("benchmark.csv"))
     parser.add_argument("--trace", type=Path, help="Optional per-frame CSV")
     poses = parser.add_mutually_exclusive_group()

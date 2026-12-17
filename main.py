@@ -29,8 +29,6 @@ from configs import (
     SENSOR_ANGLES,
     SENSOR_LENGTH,
     MAX_SPEED,
-    CAR_HEIGHT,
-    CAR_WIDTH,
     TRAINING_MODE,
     TRAINING_RENDER_FPS,
     RESUME_TRAINING
@@ -128,7 +126,7 @@ def update_player(player, track, dt):
                 f"Personal best: {player.best_lap:.2f} seconds"
             )
 
-def update_population(population, track, dt, brain_batch):
+def update_population(population, track, dt, brain_batch, *, speed_scale=MAX_SPEED):
 
     active_indices = [
         i for i, (vehicle, _) in enumerate(population)
@@ -149,8 +147,10 @@ def update_population(population, track, dt, brain_batch):
         track.wall_array,
         SENSOR_ANGLES,
         SENSOR_LENGTH,
-        MAX_SPEED
+        speed_scale
     )
+    if vehicles[0].physics.max_speed > speed_scale:
+        np.minimum(observations[:, -1], 1.0, out=observations[:, -1])
 
     # Batched neural network calculations
     indices = slice(None) if len(vehicles) == len(population) else active_indices
@@ -169,8 +169,8 @@ def update_population(population, track, dt, brain_batch):
     # Calculate collisions simultaneously
     collisions = track.batch_collisions(
         vehicles,
-        CAR_WIDTH,
-        CAR_HEIGHT
+        vehicles[0].physics.length,
+        vehicles[0].physics.width
     )
     # Count surviving drivers while processing results.
     survivors = 0
@@ -245,7 +245,7 @@ def draw_game(screen, track, player, population,
     for i, (vehicle, _) in enumerate(population):
         if i % 5 == 0 and vehicle.alive:
             vehicle.draw(screen)
-
+            
     if player is not None:
         player.draw(screen)
         if DEBUG:
@@ -336,7 +336,7 @@ def print_results(population, generation_number):
     print(f"Lowest fitness: {np.min(scores):.2f}")
     print(f"Reached first checkpoint: {reached_checkpoint}")
     print(f"Completed a lap: {completed_lap}")
-
+    
 
     print("\nTOP 10 DRIVERS")
     print("-" * 35)
@@ -491,6 +491,12 @@ if __name__ == "__main__":
     import sys
     if len(sys.argv) == 1 or sys.argv[1:] == ["evolve"]:
         main()
+    elif sys.argv[1] == "tune":
+        from tuning import main as tune
+        tune(sys.argv[2:])
+    elif sys.argv[1] == "circuit":
+        from circuit_lab import main as circuit_lab
+        circuit_lab(sys.argv[2:])
     else:
         from ppo_driver import main as run_ppo
         run_ppo()

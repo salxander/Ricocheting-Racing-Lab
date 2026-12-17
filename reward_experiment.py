@@ -1,3 +1,4 @@
+
 from configs import PROGRESS_REWARD, CHECKPOINT_REWARD, TIME_PENALTY, COLLISION_PENALTY, LAP_REWARD
 
 def calculate_reward(
@@ -22,7 +23,7 @@ def calculate_returns(rewards, gamma):
     discounted_sum = 0
     for i in range(len(rewards)-1, -1, -1):
         discounted_sum = rewards[i] + gamma * discounted_sum
-        returns[i] =  discounted_sum
+        returns[i] =  discounted_sum   
 
     return returns
 
@@ -33,10 +34,10 @@ def discounted_return(rewards, gamma):
         for i, reward in enumerate(rewards)
     )
 def calculate_advantages(returns, values):
-    returns = np.asarray(returns)
+    retuns = np.asarray(returns)
     values = np.asarray(values)
 
-    if returns.shape != values.shape:
+    if retuns.shape != values.shape:
         raise ValueError("returns and values must have the same shape")
     return returns - values
 
@@ -54,6 +55,13 @@ def mean_squared_error(predictions, targets):
 
     return float(np.mean(np.square(predictions - targets)))
 
+
+
+    
+
+
+
+    
 
 import numpy as np
 import math
@@ -168,3 +176,9 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+
+
+
+

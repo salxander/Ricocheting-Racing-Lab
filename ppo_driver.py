@@ -19,9 +19,10 @@ from ppo_evaluation import (
     DEVELOPMENT_STARTS, EVAL_INTERVAL, deterministic_driver, episode, rank, summarize,
 )
 from racing_env import RacingEnv
-from tracks import figure_eight, oval
+from layouts import TRACKS, NEW_TRACKS, Setup, TrackSettings, build_layout, time_limit
+from physics import STANDARD
 
-TRACKS = {"figure_eight": figure_eight, "oval": oval}
+
 ROOT = Path(__file__).resolve().parent
 ROLLING_SPEEDS = (300, 550)
 
@@ -29,8 +30,8 @@ ROLLING_SPEEDS = (300, 550)
 class DriverEnv(RacingEnv):
     """Add the next gate in the car's frame to disambiguate the crossing."""
 
-    def __init__(self, track, rolling_starts=False):
-        super().__init__(track)
+    def __init__(self, track, rolling_starts=False, **simulation):
+        super().__init__(track, **simulation)
         self.rolling_starts = rolling_starts
         self.on_step = None
         self.observation_space = gym.spaces.Box(
@@ -78,7 +79,7 @@ def settings(track):
 def save(model, env, *paths):
     # Save after an optimizer update, never halfway through a rollout.
     model.race_state = dict(
-        car={k: v for k, v in vars(env.car).items() if k != "surface"},
+        car={k: v for k, v in vars(env.car).items() if k not in ("surface", "physics", "controls")},
         steps=env.steps, progress=env.progress, python=random.getstate(),
         numpy=np.random.get_state(), torch=torch.get_rng_state(),
         gym=env.np_random.bit_generator.state,
@@ -107,6 +108,11 @@ def _write_checkpoint(path, data):
 
 
 def restore(path, track, env=None):
+    if env is not None:
+        if env.physics != STANDARD or env.max_steps != cfg.MAX_STEPS or env.recoverable_walls:
+            raise ValueError("Resume requires the original car and time limit.")
+        if env.track.layout is not TRACKS[track]:
+            raise ValueError("Resume requires the original layout.")
     if not path.is_file():
         raise FileNotFoundError(f"No checkpoint at {path}. Train first.")
     vec = DummyVecEnv([lambda: env]) if env is not None else None
@@ -131,22 +137,32 @@ def restore(path, track, env=None):
     return model
 
 
-def drive(model, track, watch=False, viewer=None):
-    env = DriverEnv(TRACKS[track])
+def drive(model, track, watch=False, viewer=None, *, setup=None):
+    if setup:
+        env = DriverEnv(build_layout(setup.track), physics=setup.car, max_steps=time_limit(setup.track))
+    else:
+        env = DriverEnv(TRACKS[track])
     if viewer:
         env.on_step = viewer.evaluation_step
     if watch:
         import pygame
+        from camera import Camera
         pygame.display.init()
         screen = pygame.display.set_mode((cfg.SCREEN_WIDTH, cfg.SCREEN_HEIGHT))
         clock = pygame.time.Clock()
+        follow = False
     try:
         obs, _ = env.reset()
+        if setup and env.track.check_collision(env.car):
+            raise ValueError("Car hits a wall at the start")
+        overspeed = 0
         total = 0.0
         predict = deterministic_driver(model)
         while True:
             action = predict(obs)
             obs, reward, done, timeout, info = env.step(action)
+            if setup and env.car.speed > cfg.MAX_SPEED:
+                overspeed += 1
             total += reward
             if watch:
                 for event in pygame.event.get():
@@ -154,8 +170,14 @@ def drive(model, track, watch=False, viewer=None):
                         event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE
                     ):
                         return None
-                env.track.draw(screen)
-                env.car.draw(screen)
+                    if event.type == pygame.KEYDOWN and event.key == pygame.K_c:
+                        follow = not follow
+                if setup or follow:
+                    camera = Camera.for_track(env.track, screen.get_size(), env.car if follow else None)
+                    camera.draw(screen, env.track, env.car, [])
+                else:
+                    env.track.draw(screen)
+                    env.car.draw(screen)
                 pygame.display.set_caption(
                     f"PPO | {track} | Lap {info['laps'] + 1} | "
                     f"Gate {env.car.next_checkpoint + 1} | Return {total:.2f}"
@@ -163,6 +185,8 @@ def drive(model, track, watch=False, viewer=None):
                 pygame.display.flip()
                 clock.tick(cfg.FPS)
             if done or timeout:
+                if setup:
+                    info["above_training_speed_steps"] = overspeed
                 return dict(reward=round(total, 5), steps=env.steps, **info)
     finally:
         env.close()
@@ -275,8 +299,13 @@ def train(track, path, steps, seed=None, resume=False, rollout=2048, rolling_sta
 def main():
     parser = argparse.ArgumentParser(description="AI Racing PPO")
     parser.add_argument("mode", choices=["train", "resume", "eval", "watch"])
-    parser.add_argument("--track", choices=TRACKS, default=cfg.ACTIVE_TRACK.__name__.split(".")[-1])
+    parser.add_argument("--track", choices=TRACKS)
+    variants = parser.add_mutually_exclusive_group()
+    variants.add_argument("--preset", type=Path, help="Tuner JSON for eval or watch")
+    variants.add_argument("--enlarged", action="store_true", help="Use the validated enlarged circuit")
     parser.add_argument("--model", type=Path, help="Trusted SB3 .zip checkpoint")
+    parser.add_argument("--source-track", choices=TRACKS,
+                        help="Training track of an existing checkpoint for cross-track eval or watch")
     parser.add_argument("--steps", type=int, default=100352,
                         help="Additional training steps, rounded up to full rollouts")
     parser.add_argument("--seed", type=int)
@@ -285,6 +314,27 @@ def main():
     parser.add_argument("--rolling-starts", action="store_true",
                         help="Train from 300-550 px/s on half of resets. Resume restores the setting.")
     args = parser.parse_args()
+    setup = None
+    if args.preset or args.enlarged:
+        if args.mode not in ("eval", "watch"):
+            parser.error("Tuning overrides apply only to eval and watch.")
+        if args.enlarged:
+            if args.track not in NEW_TRACKS:
+                parser.error("Select one of the six spline circuits with --track.")
+            setup = Setup(TrackSettings.enlarged(args.track))
+        else:
+            try:
+                setup = Setup.load(args.preset)
+            except (OSError, ValueError) as error:
+                parser.error(str(error))
+            if args.track and args.track != setup.track.key:
+                parser.error("The selected track differs from the saved preset.")
+            args.track = setup.track.key
+    args.track = args.track or cfg.ACTIVE_TRACK.__name__.split(".")[-1]
+    if args.source_track and args.mode not in ("eval", "watch"):
+        parser.error("--source-track applies only to eval and watch.")
+    if args.source_track and not args.model:
+        parser.error("Pass --model when evaluating a checkpoint from another track.")
     torch.set_num_threads(1)
     path = args.model or ROOT / "models" / args.track / "ppo.zip"
     if args.screens and args.mode not in ("train", "resume"):
@@ -303,8 +353,8 @@ def main():
             train(args.track, path, args.steps, args.seed, args.mode == "resume",
                   rolling_starts=args.rolling_starts, screens=args.screens or 0)
         else:
-            model = restore(path, args.track)
-            result = drive(model, args.track, args.mode == "watch")
+            model = restore(path, args.source_track or args.track)
+            result = drive(model, args.track, args.mode == "watch", setup=setup)
             if result is not None:
                 print(result)
     except (FileExistsError, FileNotFoundError, ValueError) as error:

@@ -10,7 +10,7 @@ from geometry import midpoint, segment_intersection
 class Track:
 
     def __init__(self, track_data):
-
+        self.layout = track_data
         self.outer_vertices = track_data.OUTER_VERTICES
         self.inner_polygons = track_data.INNER_POLYGONS
         self.checkpoints = track_data.CHECKPOINTS
@@ -134,7 +134,7 @@ class Track:
                     return True
 
         return False
-
+    
     def batch_collisions(self, vehicles, car_width, car_height):
 
         if not vehicles:

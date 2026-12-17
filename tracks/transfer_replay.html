@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Racing V2 · Circuit replays</title>
+<style>
+  * { box-sizing: border-box }
+  body { background: #111719; color: #f2f3ec; font: 16px system-ui, sans-serif; margin: 0 }
+  main { max-width: 1480px; margin: auto; padding: clamp(14px, 3vw, 42px) }
+  h1 { font-size: clamp(28px, 4vw, 48px); margin: 0 0 8px }
+  p { color: #bdc8c3; margin: 0 0 22px }
+  nav { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 18px }
+  button, select { background: #27332f; border: 1px solid #677870; color: inherit; font: inherit; padding: 8px 10px }
+  button { min-width: 90px; cursor: pointer }
+  input { min-width: 110px; flex: 1; accent-color: #a4ed9e }
+  output, footer { font-variant-numeric: tabular-nums }
+  section { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px }
+  article { background: #1b2424; border-top: 3px solid var(--accent) }
+  h2, footer { padding: 12px; margin: 0 }
+  h2 { font-size: 16px; color: var(--accent) }
+  canvas { display: block; width: 100%; background: #294136 }
+</style>
+<main>
+  <h1>Circuit replays</h1>
+  <p>Standing starts · The reference driver uses the centerline and braking distance. Red marks a crash.</p>
+  <nav aria-label="Replay controls">
+    <select id="circuit" aria-label="Circuit"></select>
+    <button id="play">Play</button>
+    <input id="frame" type="range" min="0" max="0" value="0" aria-label="Simulation step">
+    <output id="time"></output>
+  </nav>
+  <section id="drivers" aria-label="Driver replays"></section>
+</main>
+<script>
+const data = __REPLAY_DATA__;
+const select = document.querySelector('#circuit');
+const play = document.querySelector('#play');
+const slider = document.querySelector('#frame');
+const time = document.querySelector('#time');
+const drivers = document.querySelector('#drivers');
+const colors = ['#a4ed9e', '#ffc078', '#9fc8ff', '#ddb8ff'];
+data.forEach(({title}, index) => select.add(new Option(title, index)));
+let track, panels, cursor = 0, started = null, playing = false, animation;
+
+function polygon(ctx, points, fill, stroke) {
+  ctx.beginPath();
+  points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.strokeStyle = stroke;
+  ctx.stroke();
+}
+
+function loadTrack() {
+  stop();
+  cursor = 0;
+  track = data[+select.value];
+  const xs = track.outer.map(p => p[0]), ys = track.outer.map(p => p[1]);
+  const left = Math.min(...xs), top = Math.min(...ys);
+  const width = Math.max(...xs) - left, height = Math.max(...ys) - top;
+  const zoom = Math.min(940 / width, 640 / height);
+  const project = ([x, y]) => [500 + (x - left - width/2)*zoom, 350 + (y - top - height/2)*zoom];
+  slider.max = Math.max(...track.runs.map(run => run.steps));
+  drivers.replaceChildren();
+  panels = track.runs.map((run, i) => {
+    const card = document.createElement('article');
+    card.style.setProperty('--accent', colors[i]);
+    const heading = document.createElement('h2');
+    heading.textContent = run.driver;
+    const canvas = document.createElement('canvas');
+    canvas.width = 1000;
+    canvas.height = 700;
+    const summary = document.createElement('footer');
+    summary.textContent = `${run.outcome} · ${run.seconds.toFixed(2)} s · ${run.laps} laps · ${run.gates} gates`;
+    card.append(heading, canvas, summary);
+    drivers.append(card);
+    const map = document.createElement('canvas');
+    map.width = 1000;
+    map.height = 700;
+    const ctx = map.getContext('2d');
+    ctx.fillStyle = '#294136';
+    ctx.fillRect(0, 0, 1000, 700);
+    ctx.lineWidth = 4;
+    polygon(ctx, track.outer.map(project), '#3b4446', '#b7c5bd');
+    track.inner.forEach(points => polygon(ctx, points.map(project), '#294136', '#b7c5bd'));
+    track.gates.forEach((gate, j) => {
+      const [[x1, y1], [x2, y2]] = gate.map(project);
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.strokeStyle = j === track.gates.length - 1 ? '#fff' : '#626c6d';
+      ctx.stroke();
+    });
+    const frames = run.frames.map(p => [...project(p), p[2], p[3]]);
+    return {ctx: canvas.getContext('2d'), map, run, color: colors[i], frames, heading};
+  });
+  draw();
+}
+
+function draw() {
+  const frame = Math.floor(cursor);
+  slider.value = frame;
+  time.textContent = `${(frame/60).toFixed(2)} / ${(+slider.max/60).toFixed(2)} s`;
+  panels.forEach(({ctx, map, run, color, frames, heading}) => {
+    const i = Math.min(frame, frames.length - 1);
+    const [x, y, angle, speed] = frames[i];
+    heading.textContent = run.driver + " · " + Math.round(speed) + " px/s";
+    ctx.drawImage(map, 0, 0);
+    ctx.beginPath();
+    frames.slice(Math.max(0, i-90), i+1).forEach(([px, py], j) =>
+      j ? ctx.lineTo(px, py) : ctx.moveTo(px, py));
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(-angle * Math.PI / 180);
+    polygon(ctx, [[23,0],[-16,-12],[-10,0],[-16,12]],
+            i === run.steps && run.outcome === 'Crash' ? '#ff7166' : color, '#101517');
+    ctx.restore();
+  });
+}
+
+function stop() {
+  playing = false;
+  cancelAnimationFrame(animation);
+  play.textContent = 'Play';
+}
+function animate(now) {
+  if (!playing) return;
+  started ??= now - cursor * 1000 / 60;
+  cursor = Math.min(+slider.max, (now - started) * 60 / 1000);
+  draw();
+  if (cursor === +slider.max) stop();
+  else animation = requestAnimationFrame(animate);
+}
+play.addEventListener('click', () => {
+  if (playing) return stop();
+  if (cursor >= +slider.max) cursor = 0;
+  started = null;
+  playing = true;
+  play.textContent = 'Pause';
+  animation = requestAnimationFrame(animate);
+});
+slider.addEventListener('input', () => { stop(); cursor = +slider.value; draw(); });
+select.addEventListener('change', loadTrack);
+loadTrack();
+</script>
+</html>

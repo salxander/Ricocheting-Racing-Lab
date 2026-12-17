@@ -1,0 +1,121 @@
+track,circuit_seed,walls,driver,heading_offset,lateral_offset,steps,seconds,laps,gates,contacts,energy_lost,first_contact_s,two_lap_s,outcome,clean,finished
+Generated circuit · 920,920,terminate,Fine-tuned PPO,0,0,1446,24.1,2,31,0,0.0,,21.316666666666666,Time limit,True,True
+Generated circuit · 920,920,terminate,Fine-tuned PPO,-5,0,1446,24.1,2,31,0,0.0,,21.316666666666666,Time limit,True,True
+Generated circuit · 920,920,terminate,Fine-tuned PPO,5,0,1446,24.1,2,31,0,0.0,,21.316666666666666,Time limit,True,True
+Generated circuit · 920,920,terminate,Fine-tuned PPO,0,-10,1446,24.1,2,31,0,0.0,,21.333333333333332,Time limit,True,True
+Generated circuit · 920,920,terminate,Fine-tuned PPO,0,10,1446,24.1,2,31,0,0.0,,21.316666666666666,Time limit,True,True
+Generated circuit · 920,920,terminate,Contact-trained PPO,0,0,1446,24.1,2,40,0,0.0,,16.983333333333334,Time limit,True,True
+Generated circuit · 920,920,terminate,Contact-trained PPO,-5,0,1446,24.1,2,40,0,0.0,,16.983333333333334,Time limit,True,True
+Generated circuit · 920,920,terminate,Contact-trained PPO,5,0,1446,24.1,2,40,0,0.0,,16.966666666666665,Time limit,True,True
+Generated circuit · 920,920,terminate,Contact-trained PPO,0,-10,1446,24.1,2,40,0,0.0,,16.966666666666665,Time limit,True,True
+Generated circuit · 920,920,terminate,Contact-trained PPO,0,10,1446,24.1,2,40,0,0.0,,16.983333333333334,Time limit,True,True
+Generated circuit · 920,920,terminate,Reference,0,0,1446,24.1,2,40,0,0.0,,17.0,Time limit,True,True
+Generated circuit · 920,920,terminate,Reference,-5,0,1446,24.1,2,40,0,0.0,,17.0,Time limit,True,True
+Generated circuit · 920,920,terminate,Reference,5,0,1446,24.1,2,40,0,0.0,,17.0,Time limit,True,True
+Generated circuit · 920,920,terminate,Reference,0,-10,1446,24.1,2,40,0,0.0,,17.0,Time limit,True,True
+Generated circuit · 920,920,terminate,Reference,0,10,1446,24.1,2,40,0,0.0,,17.0,Time limit,True,True
+Generated circuit · 920,920,contact,Fine-tuned PPO,0,0,1446,24.1,2,31,0,0.0,,21.316666666666666,Time limit,True,True
+Generated circuit · 920,920,contact,Fine-tuned PPO,-5,0,1446,24.1,2,31,0,0.0,,21.316666666666666,Time limit,True,True
+Generated circuit · 920,920,contact,Fine-tuned PPO,5,0,1446,24.1,2,31,0,0.0,,21.316666666666666,Time limit,True,True
+Generated circuit · 920,920,contact,Fine-tuned PPO,0,-10,1446,24.1,2,31,0,0.0,,21.333333333333332,Time limit,True,True
+Generated circuit · 920,920,contact,Fine-tuned PPO,0,10,1446,24.1,2,31,0,0.0,,21.316666666666666,Time limit,True,True
+Generated circuit · 920,920,contact,Contact-trained PPO,0,0,1446,24.1,2,40,0,0.0,,16.983333333333334,Time limit,True,True
+Generated circuit · 920,920,contact,Contact-trained PPO,-5,0,1446,24.1,2,40,0,0.0,,16.983333333333334,Time limit,True,True
+Generated circuit · 920,920,contact,Contact-trained PPO,5,0,1446,24.1,2,40,0,0.0,,16.966666666666665,Time limit,True,True
+Generated circuit · 920,920,contact,Contact-trained PPO,0,-10,1446,24.1,2,40,0,0.0,,16.966666666666665,Time limit,True,True
+Generated circuit · 920,920,contact,Contact-trained PPO,0,10,1446,24.1,2,40,0,0.0,,16.983333333333334,Time limit,True,True
+Generated circuit · 920,920,contact,Reference,0,0,1446,24.1,2,40,0,0.0,,17.0,Time limit,True,True
+Generated circuit · 920,920,contact,Reference,-5,0,1446,24.1,2,40,0,0.0,,17.0,Time limit,True,True
+Generated circuit · 920,920,contact,Reference,5,0,1446,24.1,2,40,0,0.0,,17.0,Time limit,True,True
+Generated circuit · 920,920,contact,Reference,0,-10,1446,24.1,2,40,0,0.0,,17.0,Time limit,True,True
+Generated circuit · 920,920,contact,Reference,0,10,1446,24.1,2,40,0,0.0,,17.0,Time limit,True,True
+Generated circuit · 921,921,terminate,Fine-tuned PPO,0,0,1533,25.55,2,31,0,0.0,,22.916666666666668,Time limit,True,True
+Generated circuit · 921,921,terminate,Fine-tuned PPO,-5,0,1533,25.55,2,31,0,0.0,,22.916666666666668,Time limit,True,True
+Generated circuit · 921,921,terminate,Fine-tuned PPO,5,0,1533,25.55,2,31,0,0.0,,22.916666666666668,Time limit,True,True
+Generated circuit · 921,921,terminate,Fine-tuned PPO,0,-10,1533,25.55,2,31,0,0.0,,22.9,Time limit,True,True
+Generated circuit · 921,921,terminate,Fine-tuned PPO,0,10,1533,25.55,2,31,0,0.0,,22.95,Time limit,True,True
+Generated circuit · 921,921,terminate,Contact-trained PPO,0,0,88,1.4666666666666666,0,0,0,0.0,,,Crash,False,False
+Generated circuit · 921,921,terminate,Contact-trained PPO,-5,0,90,1.5,0,0,0,0.0,,,Crash,False,False
+Generated circuit · 921,921,terminate,Contact-trained PPO,5,0,89,1.4833333333333334,0,0,0,0.0,,,Crash,False,False
+Generated circuit · 921,921,terminate,Contact-trained PPO,0,-10,99,1.65,0,1,0,0.0,,,Crash,False,False
+Generated circuit · 921,921,terminate,Contact-trained PPO,0,10,89,1.4833333333333334,0,0,0,0.0,,,Crash,False,False
+Generated circuit · 921,921,terminate,Reference,0,0,1533,25.55,2,40,0,0.0,,17.95,Time limit,True,True
+Generated circuit · 921,921,terminate,Reference,-5,0,1533,25.55,2,40,0,0.0,,17.95,Time limit,True,True
+Generated circuit · 921,921,terminate,Reference,5,0,1533,25.55,2,40,0,0.0,,17.95,Time limit,True,True
+Generated circuit · 921,921,terminate,Reference,0,-10,1533,25.55,2,40,0,0.0,,17.95,Time limit,True,True
+Generated circuit · 921,921,terminate,Reference,0,10,1533,25.55,2,40,0,0.0,,17.95,Time limit,True,True
+Generated circuit · 921,921,contact,Fine-tuned PPO,0,0,1533,25.55,2,31,0,0.0,,22.916666666666668,Time limit,True,True
+Generated circuit · 921,921,contact,Fine-tuned PPO,-5,0,1533,25.55,2,31,0,0.0,,22.916666666666668,Time limit,True,True
+Generated circuit · 921,921,contact,Fine-tuned PPO,5,0,1533,25.55,2,31,0,0.0,,22.916666666666668,Time limit,True,True
+Generated circuit · 921,921,contact,Fine-tuned PPO,0,-10,1533,25.55,2,31,0,0.0,,22.9,Time limit,True,True
+Generated circuit · 921,921,contact,Fine-tuned PPO,0,10,1533,25.55,2,31,0,0.0,,22.95,Time limit,True,True
+Generated circuit · 921,921,contact,Contact-trained PPO,0,0,1533,25.55,2,40,1,4553.426,1.4666666666666666,18.016666666666666,Time limit,False,True
+Generated circuit · 921,921,contact,Contact-trained PPO,-5,0,1533,25.55,2,40,1,4648.476,1.5,18.05,Time limit,False,True
+Generated circuit · 921,921,contact,Contact-trained PPO,5,0,1533,25.55,0,0,1445,965901.066,1.4833333333333334,,Time limit,False,False
+Generated circuit · 921,921,contact,Contact-trained PPO,0,-10,1533,25.55,2,39,44,10255.074,1.65,18.516666666666666,Time limit,False,True
+Generated circuit · 921,921,contact,Contact-trained PPO,0,10,1533,25.55,0,0,1445,1186422.215,1.4833333333333334,,Time limit,False,False
+Generated circuit · 921,921,contact,Reference,0,0,1533,25.55,2,40,0,0.0,,17.95,Time limit,True,True
+Generated circuit · 921,921,contact,Reference,-5,0,1533,25.55,2,40,0,0.0,,17.95,Time limit,True,True
+Generated circuit · 921,921,contact,Reference,5,0,1533,25.55,2,40,0,0.0,,17.95,Time limit,True,True
+Generated circuit · 921,921,contact,Reference,0,-10,1533,25.55,2,40,0,0.0,,17.95,Time limit,True,True
+Generated circuit · 921,921,contact,Reference,0,10,1533,25.55,2,40,0,0.0,,17.95,Time limit,True,True
+Generated circuit · 922,922,terminate,Fine-tuned PPO,0,0,1323,22.05,2,29,0,0.0,,20.85,Time limit,True,True
+Generated circuit · 922,922,terminate,Fine-tuned PPO,-5,0,1323,22.05,2,29,0,0.0,,20.883333333333333,Time limit,True,True
+Generated circuit · 922,922,terminate,Fine-tuned PPO,5,0,1323,22.05,2,29,0,0.0,,20.766666666666666,Time limit,True,True
+Generated circuit · 922,922,terminate,Fine-tuned PPO,0,-10,1323,22.05,2,29,0,0.0,,20.816666666666666,Time limit,True,True
+Generated circuit · 922,922,terminate,Fine-tuned PPO,0,10,1323,22.05,2,29,0,0.0,,20.9,Time limit,True,True
+Generated circuit · 922,922,terminate,Contact-trained PPO,0,0,77,1.2833333333333332,0,0,0,0.0,,,Crash,False,False
+Generated circuit · 922,922,terminate,Contact-trained PPO,-5,0,81,1.35,0,0,0,0.0,,,Crash,False,False
+Generated circuit · 922,922,terminate,Contact-trained PPO,5,0,73,1.2166666666666666,0,0,0,0.0,,,Crash,False,False
+Generated circuit · 922,922,terminate,Contact-trained PPO,0,-10,73,1.2166666666666666,0,0,0,0.0,,,Crash,False,False
+Generated circuit · 922,922,terminate,Contact-trained PPO,0,10,80,1.3333333333333333,0,0,0,0.0,,,Crash,False,False
+Generated circuit · 922,922,terminate,Reference,0,0,1323,22.05,2,40,0,0.0,,15.616666666666667,Time limit,True,True
+Generated circuit · 922,922,terminate,Reference,-5,0,1323,22.05,2,40,0,0.0,,15.616666666666667,Time limit,True,True
+Generated circuit · 922,922,terminate,Reference,5,0,1323,22.05,2,40,0,0.0,,15.616666666666667,Time limit,True,True
+Generated circuit · 922,922,terminate,Reference,0,-10,1323,22.05,2,40,0,0.0,,15.616666666666667,Time limit,True,True
+Generated circuit · 922,922,terminate,Reference,0,10,1323,22.05,2,40,0,0.0,,15.616666666666667,Time limit,True,True
+Generated circuit · 922,922,contact,Fine-tuned PPO,0,0,1323,22.05,2,29,0,0.0,,20.85,Time limit,True,True
+Generated circuit · 922,922,contact,Fine-tuned PPO,-5,0,1323,22.05,2,29,0,0.0,,20.883333333333333,Time limit,True,True
+Generated circuit · 922,922,contact,Fine-tuned PPO,5,0,1323,22.05,2,29,0,0.0,,20.766666666666666,Time limit,True,True
+Generated circuit · 922,922,contact,Fine-tuned PPO,0,-10,1323,22.05,2,29,0,0.0,,20.816666666666666,Time limit,True,True
+Generated circuit · 922,922,contact,Fine-tuned PPO,0,10,1323,22.05,2,29,0,0.0,,20.9,Time limit,True,True
+Generated circuit · 922,922,contact,Contact-trained PPO,0,0,1323,22.05,0,0,1247,951912.871,1.2833333333333332,,Time limit,False,False
+Generated circuit · 922,922,contact,Contact-trained PPO,-5,0,1323,22.05,0,0,1243,821508.317,1.35,,Time limit,False,False
+Generated circuit · 922,922,contact,Contact-trained PPO,5,0,1323,22.05,0,0,1251,893382.432,1.2166666666666666,,Time limit,False,False
+Generated circuit · 922,922,contact,Contact-trained PPO,0,-10,1323,22.05,2,38,1,3840.688,1.2166666666666666,16.466666666666665,Time limit,False,True
+Generated circuit · 922,922,contact,Contact-trained PPO,0,10,1323,22.05,2,38,1,3702.013,1.3333333333333333,16.5,Time limit,False,True
+Generated circuit · 922,922,contact,Reference,0,0,1323,22.05,2,40,0,0.0,,15.616666666666667,Time limit,True,True
+Generated circuit · 922,922,contact,Reference,-5,0,1323,22.05,2,40,0,0.0,,15.616666666666667,Time limit,True,True
+Generated circuit · 922,922,contact,Reference,5,0,1323,22.05,2,40,0,0.0,,15.616666666666667,Time limit,True,True
+Generated circuit · 922,922,contact,Reference,0,-10,1323,22.05,2,40,0,0.0,,15.616666666666667,Time limit,True,True
+Generated circuit · 922,922,contact,Reference,0,10,1323,22.05,2,40,0,0.0,,15.616666666666667,Time limit,True,True
+Generated circuit · 923,923,terminate,Fine-tuned PPO,0,0,77,1.2833333333333332,0,0,0,0.0,,,Crash,False,False
+Generated circuit · 923,923,terminate,Fine-tuned PPO,-5,0,86,1.4333333333333333,0,0,0,0.0,,,Crash,False,False
+Generated circuit · 923,923,terminate,Fine-tuned PPO,5,0,73,1.2166666666666666,0,0,0,0.0,,,Crash,False,False
+Generated circuit · 923,923,terminate,Fine-tuned PPO,0,-10,76,1.2666666666666666,0,0,0,0.0,,,Crash,False,False
+Generated circuit · 923,923,terminate,Fine-tuned PPO,0,10,84,1.4,0,0,0,0.0,,,Crash,False,False
+Generated circuit · 923,923,terminate,Contact-trained PPO,0,0,71,1.1833333333333333,0,0,0,0.0,,,Crash,False,False
+Generated circuit · 923,923,terminate,Contact-trained PPO,-5,0,74,1.2333333333333334,0,0,0,0.0,,,Crash,False,False
+Generated circuit · 923,923,terminate,Contact-trained PPO,5,0,68,1.1333333333333333,0,0,0,0.0,,,Crash,False,False
+Generated circuit · 923,923,terminate,Contact-trained PPO,0,-10,69,1.15,0,0,0,0.0,,,Crash,False,False
+Generated circuit · 923,923,terminate,Contact-trained PPO,0,10,74,1.2333333333333334,0,0,0,0.0,,,Crash,False,False
+Generated circuit · 923,923,terminate,Reference,0,0,1395,23.25,2,40,0,0.0,,16.433333333333334,Time limit,True,True
+Generated circuit · 923,923,terminate,Reference,-5,0,1395,23.25,2,40,0,0.0,,16.433333333333334,Time limit,True,True
+Generated circuit · 923,923,terminate,Reference,5,0,1395,23.25,2,40,0,0.0,,16.433333333333334,Time limit,True,True
+Generated circuit · 923,923,terminate,Reference,0,-10,1395,23.25,2,40,0,0.0,,16.433333333333334,Time limit,True,True
+Generated circuit · 923,923,terminate,Reference,0,10,1395,23.25,2,40,0,0.0,,16.433333333333334,Time limit,True,True
+Generated circuit · 923,923,contact,Fine-tuned PPO,0,0,1395,23.25,2,30,1,2633.523,1.2833333333333332,21.3,Time limit,False,True
+Generated circuit · 923,923,contact,Fine-tuned PPO,-5,0,1395,23.25,2,30,1,1859.002,1.4333333333333333,21.383333333333333,Time limit,False,True
+Generated circuit · 923,923,contact,Fine-tuned PPO,5,0,1395,23.25,2,30,1,3162.062,1.2166666666666666,21.3,Time limit,False,True
+Generated circuit · 923,923,contact,Fine-tuned PPO,0,-10,1395,23.25,2,30,1,2707.985,1.2666666666666666,21.3,Time limit,False,True
+Generated circuit · 923,923,contact,Fine-tuned PPO,0,10,1395,23.25,2,30,1,1571.456,1.4,21.35,Time limit,False,True
+Generated circuit · 923,923,contact,Contact-trained PPO,0,0,1395,23.25,0,0,1325,1097947.926,1.1833333333333333,,Time limit,False,False
+Generated circuit · 923,923,contact,Contact-trained PPO,-5,0,1395,23.25,2,38,1,4177.993,1.2333333333333334,17.03333333333333,Time limit,False,True
+Generated circuit · 923,923,contact,Contact-trained PPO,5,0,1395,23.25,0,0,1328,1145694.274,1.1333333333333333,,Time limit,False,False
+Generated circuit · 923,923,contact,Contact-trained PPO,0,-10,1395,23.25,0,0,1327,963625.601,1.15,,Time limit,False,False
+Generated circuit · 923,923,contact,Contact-trained PPO,0,10,1395,23.25,0,0,1322,984624.802,1.2333333333333334,,Time limit,False,False
+Generated circuit · 923,923,contact,Reference,0,0,1395,23.25,2,40,0,0.0,,16.433333333333334,Time limit,True,True
+Generated circuit · 923,923,contact,Reference,-5,0,1395,23.25,2,40,0,0.0,,16.433333333333334,Time limit,True,True
+Generated circuit · 923,923,contact,Reference,5,0,1395,23.25,2,40,0,0.0,,16.433333333333334,Time limit,True,True
+Generated circuit · 923,923,contact,Reference,0,-10,1395,23.25,2,40,0,0.0,,16.433333333333334,Time limit,True,True
+Generated circuit · 923,923,contact,Reference,0,10,1395,23.25,2,40,0,0.0,,16.433333333333334,Time limit,True,True
