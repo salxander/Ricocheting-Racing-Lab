@@ -89,3 +89,15 @@ python main.py circuit drive --seed 933 --planner contact --robust-contact
 python race_comparison.py --out results/screened --robust-contact --seeds 920 921 922 923 924 925 926 927 928 929 930 931 932 933 934 935
 python check_ranking.py results/screened/runs.csv --seeds 920 921 922 923 924 925 926 927 928 929 930 931 932 933 934 935
 ```
+
+## Best-lap videos
+
+These Google Drive files currently require access from the owner.
+
+| Circuit | Driver | Best lap (s) | Video |
+| --- | --- | ---: | --- |
+| 934 | Reference | 6.950 | [Watch on Google Drive](https://drive.google.com/file/d/1PiJxZj4YcPlIhR2rgXfTzXzuKtwtaMD_/view?usp=drivesdk) |
+| 934 | Clean planner | 6.200 | [Watch on Google Drive](https://drive.google.com/file/d/16b-GALNPleux-8OB5lwxOqtFcBwNZ_6a/view?usp=drivesdk) |
+| 934 | Wall-assisted planner | 5.983 | [Watch on Google Drive](https://drive.google.com/file/d/1SMk36D7jGFYnCpp0ddmn3GTi577IBZf5/view?usp=drivesdk) |
+| 926 | Clean PPO | 6.267 | [Watch on Google Drive](https://drive.google.com/file/d/1J7mx5zWPHM62i-IZ3amSNPJFzbCzQE4s/view?usp=drivesdk) |
+| 926 | Contact PPO | 6.233 | [Watch on Google Drive](https://drive.google.com/file/d/1QZ_0xAOmVD7W-NLPRZaEt_e4ntj52BvE/view?usp=drivesdk) |
