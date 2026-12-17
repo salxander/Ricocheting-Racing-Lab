@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv*/
+models/
+*.npz
+*.zip
+*.csv
+*.prof
+*.mp4
+.vscode/

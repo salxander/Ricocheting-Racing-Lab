@@ -1,0 +1,235 @@
+import math
+import pygame
+import numpy as np
+
+from geometry import rotate_point, segment_intersection, midpoint, ray_intersection
+from configs import (
+    ACCELERATION,
+    BRAKE_POWER,
+    CAR_HEIGHT,
+    CAR_RADIUS,
+    CAR_WIDTH,
+    FRICTION,
+    MAX_LATERAL_ACCELERATION,
+    MAX_SPEED,
+    MAX_STEERING_ANGLE,
+    SENSOR_ANGLES,
+    SENSOR_LENGTH,
+    WHEELBASE,
+)
+
+class Car:
+
+    def __init__(self, x, y, angle, color):
+        self.x = x
+        self.y = y
+        self.angle = angle
+        self.color = color
+        self.speed = 0
+        self.surface = pygame.Surface((CAR_WIDTH, CAR_HEIGHT), pygame.SRCALPHA)
+        self.surface.fill(self.color)
+        self.next_checkpoint = 0
+        self.laps = 0
+        self.lap_time = 0.0
+        self.best_lap = None
+        self.previous_position = (x, y)
+        self.alive = True
+        self.fitness = 0.0
+        self.last_lap_time = None
+        self.radius = CAR_RADIUS
+        back_rect = pygame.Rect(0, 0, 10, CAR_HEIGHT)
+        pygame.draw.rect(self.surface, (255, 255, 255), back_rect)
+
+
+    def update(self, throttle, steering, dt):
+        self.previous_position = (self.x, self.y)
+        self.lap_time += dt  # Update lap time
+
+        if throttle > 0:
+            self.speed += ACCELERATION * throttle * dt  # Increase speed
+        elif throttle < 0:
+            self.speed += BRAKE_POWER * throttle * dt  # Decrease speed
+        else:
+            self.speed -= FRICTION * dt  # Apply friction when no throttle is applied
+
+        self.speed = max(0, min(self.speed, MAX_SPEED))  # Clamp speed between 0 and MAX_SPEED
+
+        # Calculate steering angle and angular velocity
+        steering_angle = math.radians(steering * MAX_STEERING_ANGLE)
+        if self.speed > 0:
+            angular_velocity = (self.speed / WHEELBASE) * math.tan(steering_angle)
+            max_angular_velocity = MAX_LATERAL_ACCELERATION / self.speed
+            angular_velocity = math.copysign(min(abs(angular_velocity), max_angular_velocity), angular_velocity)
+        else:
+            angular_velocity = 0
+
+        # Update car angle based on angular velocity
+        self.angle += math.degrees(angular_velocity) * dt
+
+
+        radians = math.radians(self.angle)
+        velocity = self.speed * math.cos(radians), self.speed * math.sin(radians)  # polar to cartesian
+
+        self.x += velocity[0] * dt
+        self.y -= velocity[1] * dt  # Subtract because the y-axis is inverted in Pygame
+
+
+    def check_checkpoint(self, checkpoints):
+        endpoint_1, endpoint_2 = checkpoints[self.next_checkpoint]
+
+        intersection = segment_intersection(
+            self.previous_position,
+            (self.x, self.y),
+            endpoint_1,
+            endpoint_2)
+
+        if intersection is None:
+            return False
+
+        self.next_checkpoint = (self.next_checkpoint + 1) % len(checkpoints)
+
+        if self.next_checkpoint == 0:
+            self.laps += 1
+            self.last_lap_time = self.lap_time
+
+            if self.best_lap is None or self.lap_time < self.best_lap:
+                self.best_lap = self.lap_time
+
+            self.lap_time = 0.0
+
+        return True
+
+
+    def draw(self, screen):
+        rotated_car = pygame.transform.rotate(self.surface, self.angle)
+        car_rect = rotated_car.get_rect()
+        car_rect.center = (self.x, self.y)
+
+        screen.blit(rotated_car, car_rect.topleft)
+
+    def get_corners(self):
+        """Get the corners of the car's bounding box."""
+        half_length = CAR_WIDTH / 2
+        half_width = CAR_HEIGHT / 2
+
+        # Define the corners relative to the center of the car
+        corners = [
+            (half_length, half_width),   # Front-right
+            (half_length, -half_width),  # Front-left
+            (-half_length, -half_width), # Rear-left
+            (-half_length, half_width)   # Rear-right
+        ]
+
+        # Rotate and translate corners to the car's position and orientation
+        rotated_corners = []
+        for corner in corners:
+            rotated_corner = rotate_point(corner, math.radians(self.angle))
+            translated_corner = (
+                rotated_corner[0] + self.x,
+                rotated_corner[1] + self.y
+            )
+            rotated_corners.append(translated_corner)
+
+        return rotated_corners
+
+
+    def reset(self, x, y, angle):
+        self.x = x
+        self.y = y
+        self.angle = angle
+        self.speed = 0
+
+        self.previous_position = (x, y)
+        self.next_checkpoint = 0
+        self.lap_time = 0.0
+
+        self.alive = True
+        self.fitness = 0.0
+
+    def cast_ray(self, relative_angle, walls):
+        angle = math.radians(self.angle + relative_angle)
+        length = SENSOR_LENGTH
+
+        end_x = self.x + math.cos(angle) * length
+        end_y = self.y - math.sin(angle) * length
+
+        closest_sensor_distance = SENSOR_LENGTH
+        closest_sensor_point = (end_x, end_y)
+
+        for wall in walls:
+            intersection = segment_intersection((self.x, self.y), (end_x, end_y), wall[0], wall[1]) # Check if the ray intersects with the wall
+            if intersection is not None: # If the ray intersects with the wall
+                distance = math.dist((self.x, self.y), intersection) # Calculate the distance between the car and the intersection
+                if distance < closest_sensor_distance:
+                    closest_sensor_distance = distance    # Update the closest sensor distance
+                    closest_sensor_point = intersection # Update the closest sensor point
+        return closest_sensor_distance, closest_sensor_point
+
+    def get_sensors(self, walls):
+            sensors = []
+            for angle in SENSOR_ANGLES:
+                distance, point = self.cast_ray(angle, walls)
+                sensors.append((angle, distance, point))
+            return sensors
+    def get_observation(self, wall_vectors):
+        observation = []
+
+        for relative_angle in SENSOR_ANGLES:
+
+            angle = math.radians(self.angle + relative_angle)
+
+            rx = math.cos(angle) * SENSOR_LENGTH
+            ry = -math.sin(angle) * SENSOR_LENGTH
+
+            closest = 1.0
+
+            for cx, cy, sx, sy in wall_vectors:
+
+                t = ray_intersection(
+                    self.x, self.y,
+                    rx, ry,
+                    cx, cy,
+                    sx, sy
+                )
+
+                if t is not None and t < closest:
+                    closest = t
+
+            observation.append(closest)
+
+        observation.append(self.speed / MAX_SPEED)
+
+        return observation
+    def calculate_fitness(self, checkpoints):
+
+        # Count all completed checkpoints across every lap
+        completed = (
+            self.laps * len(checkpoints)
+            + self.next_checkpoint
+        )
+
+        # Retrieve the previous and upcoming checkpoints
+        previous_checkpoint = checkpoints[self.next_checkpoint - 1]
+        next_checkpoint = checkpoints[self.next_checkpoint]
+
+        # Calculate their midpoints
+        previous_midpoint = midpoint(*previous_checkpoint)
+        next_midpoint = midpoint(*next_checkpoint)
+
+        # Calculate distances
+        total_distance = math.dist(
+            previous_midpoint,
+            next_midpoint
+        )
+
+        remaining_distance = math.dist(
+            (self.x, self.y),
+            next_midpoint
+        )
+
+        # Calculate fractional progress toward the next checkpoint
+        progress = 1 - remaining_distance / total_distance
+
+        progress = max(0, min(1, progress))
+
+        return 1000 * (completed + progress)
