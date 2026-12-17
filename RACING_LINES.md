@@ -79,3 +79,13 @@ python check_ranking.py results/rolling-screen/runs.csv --seeds 933
 ```
 
 The fastest measured planner laps are now on circuit 934. The reference took 6.950 s, the clean planner 6.200 s, and the contact planner 5.983 s with one impact. The best-lap video manifest records the exact starts, simulation ticks and file checksums. [Circuit 926 video manifest](evidence/circuit-926-laps.json) · [Best laps across the recorded comparisons](evidence/best-laps.json)
+
+### Full screening retest
+
+The rolling-start screen passed **80 of 80 standing starts** across circuits 920–935. Each contact run had a dissipative impact and beat the clean planner on best lap, total time through two laps, and gates at the common deadline. The clean planner beat the reference on the same three measures on every start. Circuit 933 was the only circuit whose selected contact parameters changed. [Per-start results](evidence/planner-screened.csv) · [Updated circuit 933 parameters](evidence/plans/933-rolling-screen.json)
+
+```sh
+python main.py circuit drive --seed 933 --planner contact --robust-contact
+python race_comparison.py --out results/screened --robust-contact --seeds 920 921 922 923 924 925 926 927 928 929 930 931 932 933 934 935
+python check_ranking.py results/screened/runs.csv --seeds 920 921 922 923 924 925 926 927 928 929 930 931 932 933 934 935
+```

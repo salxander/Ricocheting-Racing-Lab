@@ -247,6 +247,8 @@ def main(argv=None):
     driver = watch.add_mutually_exclusive_group()
     driver.add_argument("--model", type=Path)
     driver.add_argument("--planner", choices=("clean", "contact"))
+    watch.add_argument("--robust-contact", action="store_true",
+                       help="Screen the contact plan across multiple rolling starts")
     bench = modes.add_parser("benchmark")
     bench.add_argument("--out", type=Path, required=True)
     bench.add_argument("--source", type=Path, default=SOURCE)
@@ -263,6 +265,8 @@ def main(argv=None):
     torch.set_num_threads(1)
     try:
         if args.mode == "drive":
+            if args.robust_contact and args.planner != "contact":
+                parser.error("--robust-contact requires --planner contact.")
             if args.track:
                 from types import SimpleNamespace
                 spec = TrackSettings.enlarged(args.track)
@@ -277,7 +281,9 @@ def main(argv=None):
                 contact = args.planner == "contact"
                 if contact and args.crash_rules:
                     parser.error("The contact planner requires recoverable walls.")
-                planner = LineDriver(layout, evolve(layout, contact))
+                planner = LineDriver(
+                    layout, evolve(layout, contact, robust_contact=args.robust_contact)
+                )
             drive_window(layout, contact, PPO.load(args.model, device="cpu") if args.model else None,
                          planner=planner)
         elif args.mode == "benchmark":
