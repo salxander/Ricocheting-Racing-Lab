@@ -84,3 +84,7 @@ The [V2.4 pilot data](evidence/v24.csv) cover five standing starts on each of fo
 ## Rounded car and contact-aware racing lines
 
 The new comparison evaluates two racing-line planners and two PPO policies across 40 matched standing starts. It records every lap, every gate at the common time limit and every distinct wall impact. Read the [implementation, reproduction steps and results](RACING_LINES.md).
+
+## AI Racing Lab
+
+Launch with `python main.py lab` or double-click **Open Racing Lab.cmd** on Windows. Compare the clean and wall-assisted planners on different cars, circuits, and starts, and export results. [Tester guide](RACING_LAB.md)

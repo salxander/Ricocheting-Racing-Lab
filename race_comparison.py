@@ -10,7 +10,7 @@ from tracks.procedural import generate
 from ppo_driver import DriverEnv
 
 
-def attempt(env, driver, start, record=False):
+def attempt(env, driver, start, record=False, *, starting_speed=0):
     from multitrack import place
 
     observation, _ = env.reset()
@@ -18,6 +18,7 @@ def attempt(env, driver, start, record=False):
     place(car, *start)
     if env.track.check_collision(car):
         raise ValueError("Invalid starting position")
+    car.speed = starting_speed
     env.progress = env._progress()
     observation = env._observe()
     laps, frames = [], []

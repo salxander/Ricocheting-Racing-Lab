@@ -8,17 +8,20 @@ from configs import FIXED_DT
 from track import Track
 from wall_contact import WallContact
 from line_driver import LineDriver
+from physics import STANDARD
 
 
-def preview(track, driver, contact, *, speed=330, heading=0, lateral=0):
-    car = Car(*track.starting_position,track.starting_angle,None)
+def preview(track, driver, contact, *, speed=330, heading=0, lateral=0, physics=STANDARD):
+    car = Car(*track.starting_position,track.starting_angle,None,physics)
     # A flying lap following a short acceleration phase.
     angle = math.radians(car.angle)
     car.x += lateral * math.sin(angle)
     car.y += lateral * math.cos(angle)
     car.angle += heading
-    car.speed = speed
+    car.speed = min(speed * (physics.max_speed / STANDARD.max_speed), physics.max_speed)
     solver = WallContact(track)
+    if track.check_collision(car):
+        return None
     hits = 0
     for step in range(1,track.layout.max_steps+1):
         hit = solver.step(car,*driver(None,car),FIXED_DT)
@@ -39,14 +42,15 @@ def population(contact):
     return [(600,.85,.85,.2,110,d) for d in (18,21,24,27,30,33)]
 
 
-def evolve(layout, contact, generations=3, verbose=False, *, robust_contact=False):
+def evolve(layout, contact, generations=3, verbose=False, *, robust_contact=False, physics=STANDARD):
     track = Track(layout)
     rng = np.random.default_rng(42)
     candidates = population(contact)
     pool = []
     for gen in range(generations):
         for params in candidates:
-            result = preview(track, LineDriver(layout, params), contact is True)
+            result = preview(track, LineDriver(layout, params, physics), contact is True,
+                             physics=physics)
             if verbose:
                 print(layout.title,gen,params,result,flush=True)
             if result and bool(result[1]) == (contact is True):
@@ -63,10 +67,10 @@ def evolve(layout, contact, generations=3, verbose=False, *, robust_contact=Fals
         raise ValueError(f"No valid plan for {layout.title}")
     if robust_contact and contact is True:
         for _, params in pool:
-            driver = LineDriver(layout, params)
+            driver = LineDriver(layout, params, physics)
             for speed, heading, lateral in ((290, -3, 7), (290, 3, -7), (410, 0, 0)):
                 result = preview(track, driver, True, speed=speed, heading=heading,
-                                 lateral=lateral)
+                                 lateral=lateral, physics=physics)
                 if result is None or result[1] == 0:
                     break
             else:

@@ -489,6 +489,9 @@ if __name__ == "__main__":
     elif sys.argv[1] == "tune":
         from tuning import main as tune
         tune(sys.argv[2:])
+    elif sys.argv[1] == "lab":
+        from racing_lab_ui import main as racing_lab
+        racing_lab()
     elif sys.argv[1] == "circuit":
         from circuit_lab import main as circuit_lab
         circuit_lab(sys.argv[2:])
