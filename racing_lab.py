@@ -15,6 +15,7 @@ from physics import STANDARD
 from race_comparison import attempt
 from racing_env import RacingEnv
 from tracks.procedural import generate
+from wall_contact import DEFAULT_COLLISION
 
 STARTS = {
     "Center grid": (0, 0, 0),
@@ -42,7 +43,8 @@ def save_csv(path, rows):
             writer.writerows(rows)
 
 
-def run_experiment(track_keys, cars, starts, duration, mode, generations, output, notify, stop):
+def run_experiment(track_keys, cars, starts, duration, mode, generations, output, notify, stop,
+                   *, test_name="Racing benchmark", collision=DEFAULT_COLLISION):
     """Test every driver with identical starts, physics and time on each circuit."""
     if mode not in {"frozen", "tuned", "compare"}:
         raise ValueError("Unknown experiment mode.")
@@ -78,14 +80,16 @@ def run_experiment(track_keys, cars, starts, duration, mode, generations, output
                         driver = lambda obs, car: reference.action(car)
                     else:
                         plan_car = STANDARD if policy == "frozen" else physics
+                        plan_collision = collision if policy == "tuned" and walls else DEFAULT_COLLISION
                         budget = 3 if policy == "frozen" else generations
                         horizon = layout.max_steps if policy == "frozen" else max(layout.max_steps, ticks)
-                        plan_key = (key, walls, plan_car, budget, horizon)
+                        plan_key = (key, walls, plan_car, budget, horizon, plan_collision)
                         if plan_key not in plan_cache:
                             planning_layout = SimpleNamespace(**(vars(layout) | {"max_steps": horizon}))
                             try:
                                 plan_cache[plan_key] = evolve(planning_layout, walls, budget,
-                                                              robust_contact=walls, physics=plan_car)
+                                                              robust_contact=walls, physics=plan_car,
+                                                              collision=plan_collision)
                             except ValueError as error:
                                 plan_cache[plan_key] = str(error)
                         params = plan_cache[plan_key]
@@ -95,9 +99,13 @@ def run_experiment(track_keys, cars, starts, duration, mode, generations, output
                             driver = LineDriver(layout, params, plan_car)
                             plans.append(dict(track=layout.title, car=car_label, driver=label,
                                               params=params, planning_car=asdict(plan_car),
+                                              planning_collision=asdict(plan_collision),
                                               planning_limit_s=horizon*FIXED_DT))
-                    env = RacingEnv(layout, physics=physics, max_steps=ticks, recoverable_walls=walls)
+                    env = RacingEnv(layout, physics=physics, max_steps=ticks, recoverable_walls=walls,
+                                    collision=collision)
                     group = []
+                    test_id = f"T{len(summaries)+1:03d}"
+                    best = None
                     try:
                         for start_label, (heading, lateral, speed) in starts:
                             if stop.is_set():
@@ -108,13 +116,14 @@ def run_experiment(track_keys, cars, starts, duration, mode, generations, output
                                 issue = "Starting speed exceeds this car's top speed."
                             if not issue:
                                 try:
-                                    metrics, _ = attempt(env, driver, (heading, lateral),
-                                                         starting_speed=speed)
+                                    metrics, frames = attempt(env, driver, (heading, lateral), record=True,
+                                                              starting_speed=speed)
                                 except ValueError as error:
                                     if str(error) != "Invalid starting position":
                                         raise
                                     issue = str(error)
-                            result = dict(track=layout.title, car=car_label, driver=label, start=start_label,
+                            result = dict(test=test_name, test_id=test_id, track=layout.title,
+                                          car=car_label, driver=label, start=start_label,
                                           heading_deg=heading, offset_px=lateral, start_px_s=speed,
                                           time_limit_s=ticks*FIXED_DT,
                                           outcome=("Skipped" if issue else "Crash" if metrics["crashed"]
@@ -125,6 +134,12 @@ def run_experiment(track_keys, cars, starts, duration, mode, generations, output
                                                  "energy_lost")})
                             rows.append(result)
                             group.append(result)
+                            if metrics:
+                                valid_lap = not metrics["crashed"] and metrics["best_s"] is not None
+                                rank = ((1, -round(metrics["best_s"]/FIXED_DT), metrics["gates"])
+                                        if valid_lap else (0, metrics["gates"], metrics["ticks"]))
+                                if best is None or rank > best[0]:
+                                    best = (rank, result, frames)
                             jobs_completed += 1
                             notify("progress", (jobs_completed, total))
                     finally:
@@ -132,7 +147,16 @@ def run_experiment(track_keys, cars, starts, duration, mode, generations, output
                     clean_laps = [r["best_s"] for r in group
                                   if r["outcome"] == "Time limit" and r["best_s"] is not None]
                     run_gates = [r["gates"] for r in group if r["gates"] is not None]
-                    summary = dict(track=layout.title, car=car_label, driver=label,
+                    replay_file = ""
+                    if best is not None:
+                        _, result, frames = best
+                        replay_file = f"{test_id}.json"
+                        (output/replay_file).write_text(json.dumps(dict(
+                            result=result, frames=frames, track_key=key, physics=asdict(physics),
+                            collision=asdict(collision), recoverable=walls, horizon=ticks,
+                            gates_per_lap=len(layout.CHECKPOINTS)), separators=(",", ":")), encoding="utf-8")
+                    summary = dict(test=test_name, test_id=test_id, track=layout.title,
+                                   car=car_label, driver=label, replay=replay_file,
                                    completed_lap=len(clean_laps), starts=len(group),
                                    median_best_lap_s=median(clean_laps) if clean_laps else None,
                                    fastest_lap_s=min(clean_laps) if clean_laps else None,
@@ -150,6 +174,7 @@ def run_experiment(track_keys, cars, starts, duration, mode, generations, output
         save_csv(output/"summary.csv", summaries)
         (output/"experiment.json").write_text(json.dumps(dict(status=status, track_keys=track_keys,
             cars={name: asdict(p) for name,p in cars}, starts=dict(starts), duration=duration,
-            mode=mode, tuning_generations=generations, planned_runs=total,
+            mode=mode, test=test_name, collision=asdict(collision), tuning_generations=generations,
+            planned_runs=total,
             recorded_runs=jobs_completed, plans=plans), indent=2), encoding="utf-8")
         notify("saved", output)

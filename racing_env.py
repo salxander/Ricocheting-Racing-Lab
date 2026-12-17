@@ -9,15 +9,17 @@ from geometry import sensor_distances
 from reward_experiment import calculate_reward
 from track import Track
 from physics import STANDARD
+from wall_contact import DEFAULT_COLLISION, WallContact
 
 
 class RacingEnv(gym.Env):
     def __init__(self, track_data=ACTIVE_TRACK, *, physics=STANDARD, max_steps=MAX_STEPS,
-                 recoverable_walls=False):
+                 recoverable_walls=False, collision=DEFAULT_COLLISION):
         super().__init__()
         self.physics = physics
         self.max_steps = max_steps
         self.recoverable_walls = recoverable_walls
+        self.collision = collision
         self.track = Track(track_data)
         # Actions are throttle and steering. Observations end with speed.
         self.action_space = spaces.Box(-1.0, 1.0, (2,), dtype=np.float32)
@@ -43,8 +45,7 @@ class RacingEnv(gym.Env):
                        self.track.starting_angle, (0, 255, 0), self.physics)
         self.steps = 0
         if self.recoverable_walls:
-            from wall_contact import WallContact
-            self.wall_contact = WallContact(self.track)
+            self.wall_contact = WallContact(self.track, self.collision)
         self.progress = self._progress()
         return self._observe(), {}
 

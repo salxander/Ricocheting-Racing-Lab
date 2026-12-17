@@ -6,12 +6,13 @@ import numpy as np
 from car import Car
 from configs import FIXED_DT
 from track import Track
-from wall_contact import WallContact
+from wall_contact import DEFAULT_COLLISION, WallContact
 from line_driver import LineDriver
 from physics import STANDARD
 
 
-def preview(track, driver, contact, *, speed=330, heading=0, lateral=0, physics=STANDARD):
+def preview(track, driver, contact, *, speed=330, heading=0, lateral=0, physics=STANDARD,
+            collision=DEFAULT_COLLISION):
     car = Car(*track.starting_position,track.starting_angle,None,physics)
     # A flying lap following a short acceleration phase.
     angle = math.radians(car.angle)
@@ -19,7 +20,7 @@ def preview(track, driver, contact, *, speed=330, heading=0, lateral=0, physics=
     car.y += lateral * math.cos(angle)
     car.angle += heading
     car.speed = min(speed * (physics.max_speed / STANDARD.max_speed), physics.max_speed)
-    solver = WallContact(track)
+    solver = WallContact(track, collision)
     if track.check_collision(car):
         return None
     hits = 0
@@ -42,7 +43,8 @@ def population(contact):
     return [(600,.85,.85,.2,110,d) for d in (18,21,24,27,30,33)]
 
 
-def evolve(layout, contact, generations=3, verbose=False, *, robust_contact=False, physics=STANDARD):
+def evolve(layout, contact, generations=3, verbose=False, *, robust_contact=False, physics=STANDARD,
+           collision=DEFAULT_COLLISION):
     track = Track(layout)
     rng = np.random.default_rng(42)
     candidates = population(contact)
@@ -50,7 +52,7 @@ def evolve(layout, contact, generations=3, verbose=False, *, robust_contact=Fals
     for gen in range(generations):
         for params in candidates:
             result = preview(track, LineDriver(layout, params, physics), contact is True,
-                             physics=physics)
+                             physics=physics, collision=collision)
             if verbose:
                 print(layout.title,gen,params,result,flush=True)
             if result and bool(result[1]) == (contact is True):
@@ -70,7 +72,7 @@ def evolve(layout, contact, generations=3, verbose=False, *, robust_contact=Fals
             driver = LineDriver(layout, params, physics)
             for speed, heading, lateral in ((290, -3, 7), (290, 3, -7), (410, 0, 0)):
                 result = preview(track, driver, True, speed=speed, heading=heading,
-                                 lateral=lateral, physics=physics)
+                                 lateral=lateral, physics=physics, collision=collision)
                 if result is None or result[1] == 0:
                     break
             else:

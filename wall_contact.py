@@ -1,6 +1,23 @@
-﻿"""Capsule collision geometry and inelastic solo wall response."""
+"""Capsule collision geometry and inelastic solo wall response."""
 import math
+from dataclasses import dataclass
 from pygame import Vector2
+
+
+@dataclass(frozen=True)
+class CollisionPhysics:
+    restitution: float = .25
+    friction: float = .32
+    slip_decay: float = 7.
+    spin_decay: float = 9.
+
+    def __post_init__(self):
+        if not (0 <= self.restitution <= 1 and 0 <= self.friction <= 2
+                and 0 <= self.slip_decay <= 60 and 0 <= self.spin_decay <= 60):
+            raise ValueError("Use bounce 0–1, wall friction 0–2, and damping 0–60.")
+
+
+DEFAULT_COLLISION = CollisionPhysics()
 
 
 def spine(position, forward, length, width):
@@ -42,10 +59,8 @@ def body_of(car):
 
 
 class WallContact:
-    restitution = 0.25
-    friction = 0.32
-
-    def __init__(self, track):
+    def __init__(self, track, physics=DEFAULT_COLLISION):
+        self.physics = physics
         self.segments = [(Vector2(a), Vector2(b), bounds)
                          for (a,b), bounds in zip(track.walls, track.wall_bounds) if a != b]
         self.slip = Vector2()
@@ -58,8 +73,8 @@ class WallContact:
         heading = car.angle
         p = car.physics
         car.update(throttle, steering, dt)
-        damped = self.slip * math.exp(-7 * dt)
-        spin = self.spin * math.exp(-9 * dt)
+        damped = self.slip * math.exp(-self.physics.slip_decay * dt)
+        spin = self.spin * math.exp(-self.physics.spin_decay * dt)
         target = Vector2(car.x,car.y) + damped*dt
         rotation = car.angle - heading - math.degrees(spin*dt)
         velocity = Vector2(1,0).rotate(-car.angle)*car.speed+damped
@@ -115,12 +130,13 @@ class WallContact:
             inertia = (p.length**2+p.width**2)/12
             before = velocity.length_squared()+inertia*spin**2
             impact = max(0., -velocity.dot(normal)-arm.cross(normal)*spin)
-            impulse = (1+self.restitution)*impact/(1+arm.cross(normal)**2/inertia)
+            impulse = (1+self.physics.restitution)*impact/(1+arm.cross(normal)**2/inertia)
             velocity += normal*impulse
             spin += arm.cross(normal)*impulse/inertia
             tangent = Vector2(-normal.y,normal.x)
             drag = -(velocity.dot(tangent)+arm.cross(tangent)*spin)/(1+arm.cross(tangent)**2/inertia)
-            drag = min(self.friction*impulse,max(-self.friction*impulse,drag))
+            max_drag = self.physics.friction * impulse
+            drag = min(max_drag, max(-max_drag, drag))
             velocity += tangent*drag
             spin += arm.cross(tangent)*drag/inertia
             # At a second constraint remove inward drift and suppress wedging yaw.

@@ -28,3 +28,19 @@ The table groups each driver by circuit and car. **Lap / starts** counts how man
 - `experiment.json` records the circuit choices, full car settings, tuning method, candidate budget, and selected controller parameters.
 
 Press **Stop** to stop after the current attempt or plan search. Completed attempts are still saved. Existing AI checkpoints and historical benchmark files are untouched.
+
+## Change wall physics
+
+Use **Collisions** to set how much the car rebounds, how quickly a scrape slows it, and how quickly sliding and spin settle. The default values reproduce the existing wall response. Changes apply to wall-assisted runs and their ghost races. The reference and clean planner still stop on wall contact. **Test standard plans** keeps the original planner assumptions so you can measure transfer. **Tune for selected cars** uses the new wall settings in its candidate simulations.
+
+For a clean comparison between two collision setups, use the same circuits, cars, starts, and time limit, and give each benchmark a different name.
+
+## Sort, replay, and race
+
+Click a result column to sort. Click it again to reverse the order. Each row has a test ID and identifies the circuit, car, driver, and planning method. Use **Open saved benchmark** to return to a previously exported results folder.
+
+Select a row and click **Watch best run** or **Race ghost**. The lab saves the complete attempt that had the fastest lap among runs that survived the deadline. If none completed a lap and survived, it keeps the attempt that reached the most gates. Skipped rows with no recorded attempt have no replay.
+
+- **Replay.** Space pauses, **B** jumps to the fastest lap, left and right seek one second, and **R** restarts.
+- **Ghost race.** Press **Space** to start and **WASD** or arrow keys to drive. You get the same car, grid position, heading, launch speed, wall rules, and time limit as the selected recording. The ghost follows the recording and cannot hit your car. Compare your gates and best lap against the recorded run.
+- **Escape** closes either view. A saved benchmark from before replay support can still be opened and sorted.

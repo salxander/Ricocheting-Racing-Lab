@@ -1,16 +1,20 @@
 """Desktop interface for the racing benchmark lab."""
 from dataclasses import asdict
 from datetime import datetime
+import csv
 from pathlib import Path
 from queue import Empty, Queue
 from threading import Event, Thread
 import os
+import subprocess
+import sys
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import filedialog, messagebox, ttk
 import webbrowser
 
 from physics import AGILE, STANDARD, CarPhysics
 from racing_lab import NEW_TRACKS, STARTS, run_experiment
+from wall_contact import CollisionPhysics, DEFAULT_COLLISION
 
 MODES = {
     "Test standard plans": "frozen",
@@ -37,6 +41,8 @@ class RacingLab:
         self.stop = Event()
         self.output = None
         self.worker = None
+        self.result_files = {}
+        self.sort_directions = {}
         root.title("AI Racing Lab")
         root.geometry("1280x720")
         root.minsize(990, 640)
@@ -57,19 +63,22 @@ class RacingLab:
         self.setup_circuits(settings)
         self.setup_cars(settings)
         self.setup_starts(settings)
+        self.setup_collision(settings)
 
-        ttk.Label(report, text="Benchmark results", font=("Segoe UI", 13, "bold")).pack(anchor="w")
+        self.report_title = tk.StringVar(value="Benchmark results")
+        ttk.Label(report, textvariable=self.report_title, font=("Segoe UI", 13, "bold")).pack(anchor="w")
         ttk.Label(report, text="Lower lap time is better. More final gates means farther progress.\n"
-                              "Lap times include only runs that survived the full time limit.",
+                              "Click a header to sort. Select a test to replay or race its best run.",
                   justify="left").pack(anchor="w", pady=(4, 10))
         table = ttk.Frame(report)
         table.pack(fill="both", expand=True)
-        cols = ("track", "car", "driver", "laps", "best", "gates", "crash", "skip", "hits")
+        cols = ("id", "track", "car", "driver", "laps", "best", "median", "gates", "crash", "skip", "hits")
         self.results = ttk.Treeview(table, columns=cols, show="headings", height=12)
         for key, title, width in zip(cols,
-            ("Circuit", "Car", "Driver", "Lap / starts", "Median lap", "Gates", "Crashes", "Skipped", "Impacts"),
-            (135, 70, 185, 76, 76, 54, 58, 60, 62)):
-            self.results.heading(key, text=title)
+            ("Test ID", "Circuit", "Car", "Driver / plan", "Lap / starts", "Fastest lap", "Median lap",
+             "Final gates", "Crashes", "Skipped", "Impacts"),
+            (62, 135, 70, 185, 76, 80, 80, 80, 58, 60, 62)):
+            self.results.heading(key, text=title, command=lambda column=key: self.sort(column))
             self.results.column(key, width=width, minwidth=40, stretch=False)
         self.results.grid(row=0, column=0, sticky="nsew")
         for side in ("vertical", "horizontal"):
@@ -83,6 +92,18 @@ class RacingLab:
                 bar.grid(row=1, column=0, sticky="ew")
         table.columnconfigure(0, weight=1)
         table.rowconfigure(0, weight=1)
+        actions = ttk.Frame(report, padding=(0,8,0,0))
+        actions.pack(fill="x")
+        self.watch_button = ttk.Button(actions, text="Watch best run", command=lambda: self.play(False),
+                                       state="disabled")
+        self.watch_button.pack(side="left")
+        self.race_button = ttk.Button(actions, text="Race ghost", command=lambda: self.play(True),
+                                      state="disabled")
+        self.race_button.pack(side="left", padx=6)
+        self.load_button = ttk.Button(actions, text="Open saved benchmark", command=self.load_results)
+        self.load_button.pack(side="left")
+        self.results.bind("<<TreeviewSelect>>", lambda event: self.update_actions())
+        self.results.bind("<Double-1>", lambda event: self.play(False) if self.results.identify_row(event.y) else None)
 
         footer = ttk.Frame(body, padding=(0, 12, 0, 0))
         footer.pack(fill="x")
@@ -111,6 +132,8 @@ class RacingLab:
 
     def setup_circuits(self, notebook):
         panel = self.tab(notebook, "Circuits and method")
+        self.test_name = tk.StringVar(value="Racing benchmark")
+        self.field(panel, "Benchmark name", self.test_name, "A short description of what you are testing. Saved in every result.")
         self.help(panel, "Choose any named tracks. These use the enlarged layouts from the racing simulator.")
         tracks = ttk.Frame(panel)
         tracks.pack(fill="x", pady=(0, 6))
@@ -180,6 +203,28 @@ class RacingLab:
              "Use zero for a standing start. Use a value below the car's top speed.")):
             self.field(panel, label, var, tip)
 
+    def setup_collision(self, notebook):
+        panel = self.tab(notebook, "Collisions")
+        self.help(panel, "These settings apply to the wall-assisted driver and its ghost race. "
+                         "The clean driver and reference still end a run on wall contact.")
+        self.collision_fields = {}
+        for key, name, tip in (
+            ("restitution", "Wall bounce", "0–1. Zero absorbs the rebound. Higher values bounce farther."),
+            ("friction", "Wall friction", "0–2. Higher values slow the car more while scraping a wall."),
+            ("slip_decay", "Sliding damping", "0–60 per second. Higher values settle sideways sliding faster."),
+            ("spin_decay", "Spin damping", "0–60 per second. Higher values settle impact rotation faster."),
+        ):
+            var = tk.StringVar(value=str(getattr(DEFAULT_COLLISION,key)))
+            self.collision_fields[key] = var
+            self.field(panel, name, var, tip)
+        ttk.Button(panel, text="Restore default wall settings", command=self.reset_collision).pack(anchor="w")
+        self.help(panel, "Standard plans keep their original wall assumptions. Tuned plans are trained "
+                         "with the settings here. Use a new benchmark name for each collision setup.")
+
+    def reset_collision(self):
+        for key, val in asdict(DEFAULT_COLLISION).items():
+            self.collision_fields[key].set(str(val))
+
     def configuration(self):
         tracks = [key for key, enabled in self.track_vars.items() if enabled.get()]
         tracks += list(dict.fromkeys(int(s.strip()) for s in self.seeds.get().split(",") if s.strip()))
@@ -210,22 +255,29 @@ class RacingLab:
             return
         try:
             config = self.configuration()
+            collision = CollisionPhysics(**{key: float(var.get()) for key,var in self.collision_fields.items()})
+            name = self.test_name.get().strip()
+            if not name or len(name) > 80:
+                raise ValueError("Enter a benchmark name from 1 to 80 characters.")
         except ValueError as error:
             messagebox.showerror("Check your settings", str(error), parent=self.root)
             return
-        self.results.delete(*self.results.get_children())
+        self.clear_results()
+        self.report_title.set(name)
         self.stop.clear()
         self.output = None
         self.progress.configure(value=0)
         self.run_button.configure(state="disabled")
         self.stop_button.configure(state="normal")
         self.open_button.configure(state="disabled")
+        self.load_button.configure(state="disabled")
         self.status.set("Preparing the experiment…")
         out = Path(__file__).resolve().parent/"results"/"racing_lab"/datetime.now().strftime("%Y%m%d-%H%M%S-%f")
 
         def worker():
             try:
-                run_experiment(*config, out, lambda key, value: self.events.put((key,value)), self.stop)
+                run_experiment(*config, out, lambda key, value: self.events.put((key,value)), self.stop,
+                               test_name=name, collision=collision)
             except Exception as error:
                 self.events.put(("error", str(error)))
             else:
@@ -245,6 +297,84 @@ class RacingLab:
             return
         self.root.destroy()
 
+    def clear_results(self):
+        self.results.delete(*self.results.get_children())
+        self.result_files.clear()
+        self.update_actions()
+
+    def add_summary(self, value):
+        def lap(key):
+            seconds = value.get(key)
+            return "—" if seconds in (None, "") else f"{float(seconds):.3f} s"
+
+        gates = value["median_final_gates"]
+        item = self.results.insert("", "end", values=(
+            value.get("test_id", ""), value["track"], value["car"], value["driver"],
+            f'{value["completed_lap"]} / {value["starts"]}', lap("fastest_lap_s"),
+            lap("median_best_lap_s"), "—" if gates in (None, "") else f"{float(gates):g}",
+            value["crashes"], value["skipped"], value["wall_impacts"]))
+        self.result_files[item] = value.get("replay")
+
+    def sort(self, column):
+        numeric = {"laps","best","median","gates","crash","skip","hits"}
+        descending = self.sort_directions.get(column, False)
+        valid, missing = [], []
+        for item in self.results.get_children():
+            value = self.results.set(item, column)
+            if value in ("", "—"):
+                missing.append(item)
+            else:
+                key = float(value.split()[0]) if column in numeric else value.casefold()
+                valid.append((key, item))
+        order = [item for _,item in sorted(valid, key=lambda row: row[0], reverse=descending)]
+        for i, item in enumerate(order + missing):
+            self.results.move(item, "", i)
+        self.sort_directions[column] = not descending
+
+    def selected_tape(self):
+        selected = self.results.selection()
+        name = self.result_files.get(selected[0]) if selected else None
+        if self.output and name and name == Path(name).name and name.endswith(".json"):
+            path = self.output/name
+            if path.is_file():
+                return path
+        return None
+
+    def update_actions(self):
+        state = "normal" if self.selected_tape() else "disabled"
+        self.watch_button.configure(state=state)
+        self.race_button.configure(state=state)
+
+    def play(self, race):
+        path = self.selected_tape()
+        if path:
+            script = Path(__file__).with_name("racing_lab_replay.py")
+            subprocess.Popen([sys.executable, str(script), str(path), * (["--race"] if race else [])])
+
+    def load_results(self):
+        folder = filedialog.askdirectory(parent=self.root, title="Choose a saved benchmark folder",
+                                         initialdir=Path(__file__).resolve().parent/"results"/"racing_lab")
+        if not folder:
+            return
+        path = Path(folder)
+        try:
+            with (path/"summary.csv").open(encoding="utf-8-sig", newline="") as stream:
+                rows = list(csv.DictReader(stream))
+            required = {"track","car","driver","completed_lap","starts","median_final_gates",
+                        "crashes","skipped","wall_impacts"}
+            if not rows or not required <= rows[0].keys():
+                raise ValueError("The folder does not contain a racing lab summary.")
+        except (OSError, ValueError) as error:
+            messagebox.showerror("Could not open benchmark", str(error), parent=self.root)
+            return
+        self.clear_results()
+        self.output = path.resolve()
+        self.report_title.set(rows[0].get("test", path.name))
+        for row in rows:
+            self.add_summary(row)
+        self.open_button.configure(state="normal")
+        self.status.set("Saved benchmark loaded. Select a row to watch or race a recorded run.")
+
     def poll(self):
         try:
             while True:
@@ -255,20 +385,15 @@ class RacingLab:
                     done, total = value
                     self.progress.configure(maximum=total, value=done)
                 elif kind == "summary":
-                    lap = value["median_best_lap_s"]
-                    gates = value["median_final_gates"]
-                    self.results.insert("", "end", values=(
-                        value["track"], value["car"], value["driver"],
-                        f'{value["completed_lap"]} / {value["starts"]}',
-                        "—" if lap is None else f"{lap:.3f} s",
-                        "—" if gates is None else f"{gates:g}", value["crashes"],
-                        value["skipped"], value["wall_impacts"]))
+                    self.add_summary(value)
                 elif kind == "saved":
                     self.output = value
                     self.open_button.configure(state="normal")
+                    self.update_actions()
                 elif kind in {"done", "error"}:
                     self.run_button.configure(state="normal")
                     self.stop_button.configure(state="disabled")
+                    self.load_button.configure(state="normal")
                     if kind == "error":
                         self.status.set(f"Experiment ended early. {value}")
                     else:
