@@ -64,7 +64,7 @@ TRAINING_MODE = "accelerated"
 # "accelerated"
 # "headless"
 
-TRAINING_RENDER_FPS = 15
+TRAINING_RENDER_FPS = 60
 
 # Fixed time step
 

@@ -4,7 +4,8 @@ import numpy as np
 from gymnasium import spaces
 
 from car import Car
-from configs import ACTIVE_TRACK, FIXED_DT, MAX_STEPS, SENSOR_ANGLES
+from configs import ACTIVE_TRACK, FIXED_DT, MAX_SPEED, MAX_STEPS, SENSOR_ANGLES, SENSOR_LENGTH
+from geometry import sensor_distances
 from reward_experiment import calculate_reward
 from track import Track
 
@@ -20,12 +21,16 @@ class RacingEnv(gym.Env):
         )
 
     def _observe(self):
-        readings = self.car.get_observation(self.track.wall_vectors)
-        return np.asarray(readings, dtype=np.float32)
+        readings = np.empty(self.observation_space.shape, dtype=np.float32)
+        readings[:len(SENSOR_ANGLES)] = sensor_distances(
+            self.car, self.track.wall_array, SENSOR_ANGLES, SENSOR_LENGTH
+        )
+        readings[len(SENSOR_ANGLES)] = self.car.speed / MAX_SPEED
+        return readings
 
     def _progress(self):
         # The original fitness awards 1000 points per checkpoint.
-        return self.car.calculate_fitness(self.track.checkpoints) / 1000.0
+        return self.car.calculate_fitness(self.track.checkpoints, self.track.gate_geometry) / 1000.0
 
     def reset(self, *, seed=None, options=None):
         super().reset(seed=seed)

@@ -11,6 +11,29 @@ A **clean finish** requires two or more laps and survival through step 1,200 (20
 - **Held-out grid.** Cross −4°, −2°, +2°, +4° with offsets of −15, −5, 0, +5 and +15 pixels. The standing policy was selected before these 20 trials.
 - **Evidence.** Archived records are values from the older and V2 record files. Retests run archived networks on current code. Fresh runs use seed 42. Missing historical data stays unreported. Fitness, reward and elapsed seconds have different units.
 
+## Training performance
+
+Run `python benchmark_training.py` to time the four-panel display, sensor readings and the first evolution generation. The [benchmark](benchmark_training.py) uses a temporary folder for checkpoint files. It sets SDL to draw offscreen, so physical monitor timing and the desktop compositor are outside the measurement.
+
+Each entry is the median of three trials on the same Windows machine with an Intel Core i7-14700HX, CPU Torch with one compute thread and seed 42. The same script ran against the [previous source](https://github.com/salxander/fuzzy-fortnight/commit/401396c28135cb13d1915dac132e527c62e1233e) and the optimized source. Each trial warmed up for 64 steps before starting a fresh four-update run. Frame gaps measure elapsed time between draw calls. The evolution test covered the same 23,927 driver decisions in every trial.
+
+| Measurement | Before | Optimized |
+|---|---:|---:|
+| Four-panel PPO redraws per second | 17.40 | 60.00 |
+| Median time between redraws | 33.65 ms | 16.63 ms |
+| 95th percentile time between redraws | 34.66 ms | 17.14 ms |
+| Longest gap per run | 1,094.87 ms | 21.70 ms |
+| Gaps over 100 ms per run | 4 | 0 |
+| Four PPO updates, 8,192 steps | 9.738 s | 9.640 s |
+| 10,000 PPO observations at the starting pose | 1.270 s | 0.388 s |
+| Evolution generation 1, driver evaluations per second | 58,889 | 76,344 |
+
+The main improvement was consistent redraw timing. The ranges of total PPO training times overlapped. The optimized version also reduced the cost of deterministic evaluation. A separate five-start test of the saved update-100 driver took 2.57 seconds before and 0.89 seconds after. Both passed 5/5 with a median of 36 gates and 11.717 seconds through lap two.
+
+A full four-panel run with 204,800 steps averaged 60.00 redraws per second across 14,904 intervals, with a maximum gap of 31.64 ms. The accelerated evolution display averaged 57.91 FPS through five generations. Its longest gap was 56.13 ms. Generation transitions still require creating new networks and saving a checkpoint.
+
+**Regression checks.** All 16 tests passed. The new runs reproduced all 100 standing-start PPO update records, all selected policy parameters, 60 demo trials, 35 unassisted trials and all 58 evolution generation records.
+
 ## Evolution records and current retests
 
 The two record columns come from different saved drivers. Generation numbers belong to their own runs. V2 has no populated oval record.

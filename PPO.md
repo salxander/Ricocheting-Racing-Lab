@@ -72,8 +72,22 @@ The standing policy won on all five development starts at update 100. The rollin
 
 [Checkpoint code](ppo_driver.py) saves the policy, optimizer, car, observation, episode counters, best scores and Python, NumPy, Torch and environment random states. It writes a pending archive and replaces the destination after the update. Loading checks the track and settings. Legacy saves default to standing starts. The [viewer](training_view.py) samples one live simulation and replays the last attempt, latest deterministic drive and highest-return evaluation seen in the session. A display refresh never advances physics.
 
-[Tests](test_ppo.py) compare continuous 512-step training against 256 steps plus resume and another 256, including rolling resets. The display test compares all policy tensors after 256 steps with and without four panels. The clean source passed all 11 tests. The fresh seed-42 control reproduced the entire previous 100-row history byte for byte.
+[Tests](test_ppo.py) compare continuous 512-step training against 256 steps plus resume and another 256, including rolling resets. The display test compares all policy tensors after 256 steps with and without four panels. The fresh seed-42 control reproduced the entire previous 100-row history byte for byte.
 
 **Final check.** The selected standing policy crossed 36 gates, completing three laps in each of 15 original and 20 held-out drives. Pre-action speeds on the normal run fell from about 514 at lap two's first gate to 452 at its second. All throttle decisions came from the policy. A single training seed and small pose changes on one track limit how far the result generalizes.
 
 **Math and CS** · Serialization, reproducible experiments, file replacement, event loops, regression tests and separating training from evaluation.
+
+## 7. Keep the display responsive during learning
+
+The first viewer redrew inside the environment step callback. When PPO processed a rollout, no new steps arrived for roughly a second. That stopped the window from handling input or advancing replays.
+
+The [viewer](training_view.py) now owns the Pygame event loop on the main thread. A single worker still collects steps, updates the policy, evaluates and saves in that order. A short lock lets the window read the current pose index and completed drives together. It releases the lock before rendering. The static track and labels are drawn once.
+
+At 4×, a replay advances by $\lfloor 4t / \Delta t \rfloor$ recorded steps after $t$ unpaused seconds, where $\Delta t = 1/60$ s. It holds the last frame for a quarter second, then takes the newest completed drive. Fast training can finish multiple attempts in that time. Keeping only the current and newest replay bounds memory use.
+
+For the flat CPU Gaussian policy, the deterministic action is its mean clipped to the action limits. [Evaluation](ppo_evaluation.py) computes that mean directly from the actor. Other policy types use the standard prediction method. Training still samples actions through PPO. When one update earns multiple checkpoint names, all destinations receive the same serialized state.
+
+**Check.** The [timing experiment](BENCHMARKS.md#training-performance) measures redraw gaps separately from training time. A full four-panel run reproduced all 100 history rows and the selected model's weights.
+
+**Math and CS** · Sampling frequency, Gaussian distributions, event scheduling, synchronization and bounded memory.

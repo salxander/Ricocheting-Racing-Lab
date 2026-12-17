@@ -1,7 +1,6 @@
 import pygame
 import random
 import numpy as np
-import copy
 
 from time import perf_counter
 from neural_network import NeuralNetwork, NeuralNetworkBatch
@@ -72,7 +71,7 @@ def create_next_generation(ranked_population, track, rng):
             track.starting_angle,
             ELITE_COLOR
         )
-        elite_brain = copy.deepcopy(elite[1])
+        elite_brain = elite[1].copy()
         next_population.append((elite_vehicle, elite_brain))
 
     parents = ranked_population[:PARENT_COUNT]
@@ -81,7 +80,7 @@ def create_next_generation(ranked_population, track, rng):
         index = rng.integers(0, len(parents))
         _, parent_brain = parents[index]
 
-        child_brain = copy.deepcopy(parent_brain)
+        child_brain = parent_brain.copy()
         child_brain.mutate(rng, MUTATION_RATE, MUTATION_STRENGTH)
         child_vehicle = Car(
             track.starting_position[0], track.starting_position[1],
@@ -154,15 +153,12 @@ def update_population(population, track, dt, brain_batch):
     )
 
     # Batched neural network calculations
-    outputs = brain_batch.forward(
-        observations,
-        active_indices
-    )
+    indices = slice(None) if len(vehicles) == len(population) else active_indices
+    outputs = brain_batch.forward(observations, indices)
 
     # Update vehicle physics
-    for vehicle, output in zip(vehicles, outputs):
-
-        throttle, steering = output
+    # Physics uses Python floats. Convert the whole batch once.
+    for vehicle, (throttle, steering) in zip(vehicles, outputs.tolist()):
 
         if vehicle.speed == 0 and throttle <= 0:
             vehicle.alive = False
@@ -190,9 +186,7 @@ def update_population(population, track, dt, brain_batch):
         survivors += 1
         vehicle.check_checkpoint(track.checkpoints)
 
-        current_fitness = vehicle.calculate_fitness(
-            track.checkpoints
-        )
+        current_fitness = vehicle.calculate_fitness(track.checkpoints, track.gate_geometry)
 
         vehicle.fitness = max(
             vehicle.fitness,
@@ -428,7 +422,7 @@ def run():
     generation_step = 0
     steps = evaluations = frames = 0
     start = perf_counter()
-    last_render = float("-inf")
+    next_render = start
 
     while True:
         if interactive:
@@ -446,9 +440,13 @@ def run():
         generation_step += 1
 
         now = perf_counter()
-        if interactive or (visible and now - last_render >= 1 / TRAINING_RENDER_FPS):
+        if interactive or (visible and now >= next_render):
             draw_game(screen, track, player, population, font, generation_step, generation)
-            last_render = now
+            if not interactive:
+                interval = 1 / TRAINING_RENDER_FPS
+                next_render += interval
+                if next_render <= now:
+                    next_render = now + interval
             frames += 1
 
         if generation_step >= MAX_STEPS or alive == 0:

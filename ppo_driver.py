@@ -5,6 +5,7 @@ import math
 import random
 import time
 from datetime import datetime
+from io import BytesIO
 from pathlib import Path
 
 import gymnasium as gym
@@ -14,8 +15,9 @@ from stable_baselines3 import PPO
 from stable_baselines3.common.vec_env import DummyVecEnv
 
 import configs as cfg
-from geometry import midpoint
-from ppo_evaluation import DEVELOPMENT_STARTS, EVAL_INTERVAL, episode, rank, summarize
+from ppo_evaluation import (
+    DEVELOPMENT_STARTS, EVAL_INTERVAL, deterministic_driver, episode, rank, summarize,
+)
 from racing_env import RacingEnv
 from tracks import figure_eight, oval
 
@@ -39,7 +41,7 @@ class DriverEnv(RacingEnv):
         obs, info = super().reset(seed=seed, options=options)
         if self.rolling_starts and self.np_random.random() < 0.5:
             self.car.speed = self.np_random.uniform(*ROLLING_SPEEDS)
-            obs = self._observe()
+            obs[len(cfg.SENSOR_ANGLES)] = self.car.speed / cfg.MAX_SPEED
         return obs, info
 
     def step(self, action):
@@ -50,13 +52,15 @@ class DriverEnv(RacingEnv):
 
     def _observe(self):
         car = self.car
-        x, y = midpoint(*self.track.checkpoints[car.next_checkpoint])
+        (x, y), _ = self.track.gate_geometry[car.next_checkpoint]
         dx, dy = x - car.x, car.y - y
         angle = math.radians(car.angle)
         c, s = math.cos(angle), math.sin(angle)
         scale = max(300, math.hypot(dx, dy))
-        return np.array([*super()._observe(), (dx*c + dy*s)/scale,
-                         (dy*c - dx*s)/scale], dtype=np.float32)
+        obs = super()._observe()
+        obs[-2] = (dx*c + dy*s) / scale
+        obs[-1] = (dy*c - dx*s) / scale
+        return obs
 
 
 def settings(track):
@@ -71,7 +75,7 @@ def settings(track):
                 **{key: getattr(cfg, key) for key in keys})
 
 
-def save(model, env, path):
+def save(model, env, *paths):
     # Save after an optimizer update, never halfway through a rollout.
     model.race_state = dict(
         car={k: v for k, v in vars(env.car).items() if k != "surface"},
@@ -79,9 +83,18 @@ def save(model, env, path):
         numpy=np.random.get_state(), torch=torch.get_rng_state(),
         gym=env.np_random.bit_generator.state,
     )
+    # A single update can win both benchmarks. Serialize the same state once.
+    with BytesIO() as checkpoint:
+        model.save(checkpoint)
+        with checkpoint.getbuffer() as data:
+            for path in paths:
+                _write_checkpoint(path, data)
+
+
+def _write_checkpoint(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     pending = path.with_suffix(".pending.zip")
-    model.save(pending)
+    pending.write_bytes(data)
     # On Windows a scanner can briefly lock a recently saved ZIP.
     for attempt in range(7):
         try:
@@ -130,8 +143,9 @@ def drive(model, track, watch=False, viewer=None):
     try:
         obs, _ = env.reset()
         total = 0.0
+        predict = deterministic_driver(model)
         while True:
-            action, _ = model.predict(obs, deterministic=True)
+            action = predict(obs)
             obs, reward, done, timeout, info = env.step(action)
             total += reward
             if watch:
@@ -215,38 +229,43 @@ def train(track, path, steps, seed=None, resume=False, rollout=2048, rolling_sta
             model.race_settings = settings(track)
             model.rolling_speeds = list(ROLLING_SPEEDS) if rolling_starts else None
             model.best_reward = -math.inf
-        best = getattr(model, "best_reliability", None)
         target = model.num_timesteps + steps
         if screens:
             from training_view import TrainingView
             print(f"Training checkpoint: {path}", flush=True)
             viewer = TrainingView(env.track, screens, model.num_timesteps, target, model.n_steps)
             env.on_step = viewer.training_step
-        while model.num_timesteps < target:
-            model.learn(total_timesteps=model.n_steps, reset_num_timesteps=False)
-            score = drive(model, track, viewer=viewer)
-            if viewer:
-                viewer.finish_evaluation(score)
-            metrics = None
-            selected = False
-            if (model.num_timesteps // model.n_steps) % EVAL_INTERVAL == 0:
-                metrics = evaluate_reliability(model, track, viewer)
-                selected = best is None or rank(metrics) > rank(best)
+
+        def run_updates():
+            best = getattr(model, "best_reliability", None)
+            while model.num_timesteps < target:
+                model.learn(total_timesteps=model.n_steps, reset_num_timesteps=False)
+                score = drive(model, track, viewer=viewer)
+                if viewer:
+                    viewer.finish_evaluation(score)
+                metrics = None
+                selected = False
+                if (model.num_timesteps // model.n_steps) % EVAL_INTERVAL == 0:
+                    metrics = evaluate_reliability(model, track, viewer)
+                    selected = best is None or rank(metrics) > rank(best)
+                    if selected:
+                        model.best_reliability = best = metrics
+                    print(f"Unassisted | {metrics} | new reliable {selected}", flush=True)
+                improved = score["reward"] > model.best_reward
+                destinations = []
+                if improved:
+                    model.best_reward = score["reward"]
+                    destinations.append(best_path)
                 if selected:
-                    model.best_reliability = best = metrics
-                print(f"Unassisted | {metrics} | new reliable {selected}", flush=True)
-            improved = score["reward"] > model.best_reward
-            if improved:
-                model.best_reward = score["reward"]
-                save(model, env, best_path)
-            if selected:
-                save(model, env, reliable_path)
-            save(model, env, path)
-            log_update(history, model, track, score, metrics, selected)
-            if viewer:
-                viewer.saved(model.best_reward, metrics)
-            print(f"{model.num_timesteps} steps | {score} | best {model.best_reward}", flush=True)
-        return model
+                    destinations.append(reliable_path)
+                save(model, env, *destinations, path)
+                log_update(history, model, track, score, metrics, selected)
+                if viewer:
+                    viewer.saved(model.best_reward, metrics)
+                print(f"{model.num_timesteps} steps | {score} | best {model.best_reward}", flush=True)
+            return model
+
+        return viewer.run(run_updates) if viewer else run_updates()
     finally:
         if viewer:
             viewer.close()

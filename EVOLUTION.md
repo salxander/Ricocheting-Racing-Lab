@@ -31,6 +31,8 @@ The scalar collision check rejects distant walls before testing car edges. The p
 
 **Math and CS** · Cross products, coordinate transforms, separating axes and NumPy broadcasting. A batch of $N$ cars and $W$ walls requires $12NW$ ray-wall comparisons. Vectorization moves the inner loops into array operations and increases temporary memory use.
 
+**Performance pass.** For 500 cars and 28 walls, each full intersection array contained 168,000 values. [Processing 32 cars at a time](geometry.py) reduces that peak to 10,752 values per array while still testing every ray against every wall. The track also stores each gate midpoint and the distance from its predecessor. Only the distance from the moving car to the next gate needs recalculating. All 58 recorded generations matched after these changes. See the [timing results](BENCHMARKS.md#training-performance).
+
 ## 3. Give each car a small neural controller
 
 [NeuralNetwork](neural_network.py) initializes weights and biases uniformly in [−1,1]. Each layer computes $a'=\tanh(aW^T+b)$. The 13 → 12 → 8 → 2 architecture uses $(13+1)12+(12+1)8+(8+1)2=290$ parameters. Its two outputs are signed throttle and steering.

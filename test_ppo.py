@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from threading import Event, get_ident
 from unittest.mock import patch
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
@@ -15,7 +16,7 @@ from benchmark_ppo import GRIDS, benchmark
 from model_manager import ModelManager
 from neural_network import NeuralNetwork, NeuralNetworkBatch
 from ppo_driver import DriverEnv, TRACKS, train, drive, restore, torch, evaluate_reliability
-from ppo_evaluation import episode, rank, summarize
+from ppo_evaluation import deterministic_driver, episode, rank, summarize
 import configs
 
 
@@ -98,7 +99,7 @@ class TestPPO(unittest.TestCase):
                 view.training_step(env, False, False)
                 pygame.event.post(pygame.event.Event(pygame.QUIT))
                 with self.assertRaises(KeyboardInterrupt):
-                    view.saved(0, None)
+                    view.process_events()
             finally:
                 view.close()
 
@@ -126,6 +127,113 @@ class TestPPO(unittest.TestCase):
         self.assertEqual(*sequences)
         self.assertIn(0, speeds)
         self.assertGreater(max(speeds), 300)
+
+    def test_replay_finishes_before_skipping_to_newest_drive(self):
+        from training_view import Replay
+
+        replay = Replay()
+        first, middle, latest = range(240), range(50), range(90)
+        self.assertEqual(replay.frame([], 0)[1], -1)
+        self.assertEqual(replay.frame(first, 2), (first, 0))
+        self.assertEqual(replay.frame(middle, 2.5), (first, 120))
+        self.assertEqual(replay.frame(latest, 3.1), (first, 239))
+        self.assertEqual(replay.frame(latest, 3.25), (latest, 0))
+
+    def test_window_draws_while_worker_is_busy(self):
+        from training_view import TrainingView
+
+        env = DriverEnv(TRACKS["figure_eight"])
+        self.addCleanup(env.close)
+        view = TrainingView(env.track, 4, 0, 1, 1)
+        self.addCleanup(view.close)
+        env.reset()
+        ready, release = Event(), Event()
+        ui_thread = get_ident()
+        frames = []
+        draw = view.draw
+
+        def train_one_step():
+            self.assertNotEqual(ui_thread, get_ident())
+            view.training_step(env, False, True)
+            ready.set()
+            self.assertTrue(release.wait(timeout=3))
+            return "complete"
+
+        def observe(now, paused):
+            self.assertEqual(ui_thread, get_ident())
+            draw(now, paused)
+            if ready.is_set():
+                frames.append(view.phase)
+                if len(frames) == 3:
+                    release.set()
+
+        with patch.object(view, "draw", observe):
+            self.assertEqual(view.run(train_one_step), "complete")
+        self.assertEqual(frames[:3], ["Updating policy"] * 3)
+
+    def test_pause_resume_and_stop_during_pause(self):
+        import pygame
+        from training_view import TrainingView
+
+        env = DriverEnv(TRACKS["oval"])
+        self.addCleanup(env.close)
+        env.reset()
+        view = TrainingView(env.track, 2, 0, 128, 128)
+        self.addCleanup(view.close)
+        space = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE)
+        start = view.started
+        with patch("training_view.time.monotonic", side_effect=[start + 1, start + 4]):
+            pygame.event.post(space)
+            view.process_events()
+            self.assertEqual(view.paused_at, start + 1)
+            pygame.event.post(space)
+            view.process_events()
+            self.assertIsNone(view.paused_at)
+            self.assertAlmostEqual(view.started, start + 3)
+        pygame.event.post(space)
+        view.process_events()
+        pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE))
+        with self.assertRaises(KeyboardInterrupt):
+            view.run(lambda: view.training_step(env, False, False))
+        self.assertEqual(view.steps, 0)
+
+    def test_deterministic_actions_match_predict(self):
+        with redirect_stdout(io.StringIO()):
+            model = train("figure_eight", self.path, 64, 42, rollout=64)
+        rng = np.random.default_rng(123)
+        obs = rng.uniform(-1, 1, (64, *model.observation_space.shape)).astype(np.float32)
+        for bias in (0.45, 2.0, -2.0):
+            with torch.no_grad():
+                model.policy.action_net.bias[0] = bias
+            predict = deterministic_driver(model)
+            for reading in obs:
+                expected, _ = model.predict(reading, deterministic=True)
+                np.testing.assert_array_equal(predict(reading), expected)
+
+    def test_sensors_and_fitness_match_scalar_math(self):
+        from geometry import batch_observations
+
+        rng = np.random.default_rng(15)
+        for layout in TRACKS.values():
+            env = DriverEnv(layout)
+            self.addCleanup(env.close)
+            track = env.track
+            vehicles, expected = [], []
+            for i in range(67):  # Two full blocks and a partial block.
+                env.reset()
+                car = env.car
+                if i:
+                    car.x, car.y, car.angle, car.speed = rng.uniform(
+                        [0, 0, -360, 0], [1000, 700, 360, configs.MAX_SPEED])
+                    car.next_checkpoint = i % len(track.checkpoints)
+                vehicles.append(car)
+                scalar = car.get_observation(track.wall_vectors)
+                expected.append(scalar)
+                np.testing.assert_array_equal(env._observe()[:-2], np.float32(scalar))
+                self.assertEqual(car.calculate_fitness(track.checkpoints) / 1000, env._progress())
+            batch = batch_observations(vehicles, track.wall_array, configs.SENSOR_ANGLES,
+                                       configs.SENSOR_LENGTH, configs.MAX_SPEED)
+            np.testing.assert_allclose(batch, expected, atol=1e-12, rtol=1e-12)
 
     def test_rolling_resume(self):
         split = self.path.with_name("split.zip")

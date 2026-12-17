@@ -34,6 +34,7 @@ python racing_env.py
 python gradient_descent.py
 python reward_experiment.py
 python -m unittest -v test_ppo
+python benchmark_training.py
 ```
 
 ### Evolution
@@ -44,7 +45,7 @@ python benchmark_evolution.py --model leaders/gen58.npz --out evolved.csv
 python main.py evolve
 ```
 
-The first command starts a separate fresh population and records the generation leaders. The second tests one network across 15 starts. The last opens the ongoing evolutionary trainer and resumes its own saved population if available. Set the active track and display mode in [configs.py](configs.py).
+The first command starts a separate fresh population and records the generation leaders. The second tests one network across 15 starts. The last opens the ongoing evolutionary trainer and resumes its own saved population if available. Set the active track, display mode and accelerated refresh target (60 FPS by default) in [configs.py](configs.py).
 
 ### PPO
 
@@ -56,7 +57,11 @@ python benchmark_ppo.py --model models/figure_eight/control42.reliable.zip --una
 python benchmark_ppo.py --model models/figure_eight/control42.reliable.zip --grid validation --out validation.csv
 ```
 
-The [accelerated display](training_view.py) shows one live attempt and up to three replays. Use Space to pause or Esc to stop. Omit `--screens` to train headlessly. Each completed update saves the latest policy. The best normal-start return goes to `.best.zip`. The best five-start evaluation goes to `.reliable.zip`. To retest the rolling policy, substitute its model path and a new output name.
+The [accelerated display](training_view.py) shows one live attempt and up to three replays. Use Space to pause or Esc to stop. Omit `--screens` to train headlessly. Omit `--model` on a new visual run to get a unique timestamped directory.
+
+The window targets 60 FPS while training runs at full speed. The live car holds its last real pose during optimization, evaluation and saving. Each replay finishes at 4× before switching to the newest available drive, so intermediate attempts can be skipped. See [training performance](BENCHMARKS.md#training-performance) for frame timing and throughput.
+
+Each completed update saves the latest policy. The best normal-start return goes to `.best.zip`. The best five-start evaluation goes to `.reliable.zip`. To retest the rolling policy, substitute its model path and a new output name.
 
 To reconstruct the demo and resume from its exact training budget, use a separate run. The benchmark without `--unassisted` runs all 60 intervention trials.
 

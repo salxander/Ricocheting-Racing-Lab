@@ -23,6 +23,14 @@ class NeuralNetwork:
         self.biases = [rng.uniform(WEIGHT_INIT_MIN, WEIGHT_INIT_MAX, size=(layer_sizes[i + 1],)) for i in range(size - 1)] #initialize the biases
         self.layer_sizes = list(layer_sizes)
 
+    def copy(self):
+        """Copy the parameters without drawing new random numbers."""
+        child = self.__class__.__new__(self.__class__)
+        child.layer_sizes = self.layer_sizes.copy()
+        child.weights = [w.copy() for w in self.weights]
+        child.biases = [b.copy() for b in self.biases]
+        return child
+
     def forward(self, inputs):
         activation = np.asarray(inputs, dtype=float)
         for weight, bias in zip(self.weights, self.biases):
@@ -115,28 +123,15 @@ class NeuralNetworkBatch:
 
             self.weights.append(weights)
             self.biases.append(biases)
+
     def forward(self, observations, active_indices):
-
-        activation = np.asarray(
-            observations,
-            dtype=float
-        )
-
-        for weights, biases in zip(
-            self.weights,
-            self.biases
-        ):
-
-            active_weights = weights[active_indices]
-            active_biases = biases[active_indices]
-
-            activation = np.tanh(
-                (
-                    active_weights
-                    @ activation[:, :, None]
-                )[:, :, 0]
-                + active_biases
-            )
+        activation = np.asarray(observations, dtype=float)
+        if isinstance(active_indices, list):
+            active_indices = np.asarray(active_indices, dtype=np.intp)
+        for weights, biases in zip(self.weights, self.biases):
+            activation = (weights[active_indices] @ activation[:, :, None])[:, :, 0]
+            activation += biases[active_indices]
+            np.tanh(activation, out=activation)
 
         return activation
 

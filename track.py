@@ -1,7 +1,11 @@
-import pygame
-from geometry import midpoint, segment_intersection
-from configs import GRASS,ASPHALT,BOUNDARY,FINISH_LINE,SCREEN_HEIGHT,SCREEN_WIDTH
+import math
+
 import numpy as np
+import pygame
+
+from configs import GRASS, ASPHALT, BOUNDARY, FINISH_LINE, SCREEN_HEIGHT, SCREEN_WIDTH
+from geometry import midpoint, segment_intersection
+
 
 class Track:
 
@@ -10,6 +14,9 @@ class Track:
         self.outer_vertices = track_data.OUTER_VERTICES
         self.inner_polygons = track_data.INNER_POLYGONS
         self.checkpoints = track_data.CHECKPOINTS
+        centers = [midpoint(*gate) for gate in self.checkpoints]
+        self.gate_geometry = [(center, math.dist(centers[i - 1], center))
+                              for i, center in enumerate(centers)]
 
         self.finish_line = self.checkpoints[-1]
         self.starting_position = midpoint(*self.finish_line)
@@ -30,10 +37,7 @@ class Track:
             self.wall_vectors.append(
                 (x1, y1, x2 - x1, y2 - y1)
             )
-        self.wall_array = np.asarray(
-                self.wall_vectors,
-                dtype=float
-            ).T
+        self.wall_array = np.asarray(self.wall_vectors, dtype=float).T.copy()
         # Wall start positions and direction vectors
         cx, cy, sx, sy = self.wall_array
 
@@ -98,6 +102,8 @@ class Track:
         x = vehicle.x
         y = vehicle.y
         radius = vehicle.radius
+        left, right = x - radius, x + radius
+        top, bottom = y - radius, y + radius
 
         car_edges = None
 
@@ -107,10 +113,10 @@ class Track:
 
             # Broad phase
             if (
-                x + radius < min_x
-                or x - radius > max_x
-                or y + radius < min_y
-                or y - radius > max_y
+                right < min_x
+                or left > max_x
+                or bottom < min_y
+                or top > max_y
             ):
                 continue
 

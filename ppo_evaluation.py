@@ -1,6 +1,12 @@
 """Stationary, deterministic PPO evaluation shared by training and benchmarking."""
 from statistics import median
 
+import torch
+from stable_baselines3 import PPO
+from stable_baselines3.common.distributions import DiagGaussianDistribution
+from stable_baselines3.common.policies import ActorCriticPolicy
+from stable_baselines3.common.torch_layers import FlattenExtractor
+
 import configs as cfg
 
 
@@ -11,6 +17,30 @@ TRACE_COLUMNS = (
     "x", "y", "speed", "heading_deg", "requested_throttle", "applied_throttle",
     "steering", "crossed_gate", "laps_completed", "crashed", "timeout",
 )
+
+
+def deterministic_driver(model):
+    """Prepare one evaluation episode using the same policy as PPO.predict."""
+    policy = getattr(model, "policy", None)
+    if not (type(model) is PPO and type(policy) is ActorCriticPolicy
+            and type(policy.action_dist) is DiagGaussianDistribution
+            and type(policy.pi_features_extractor) is FlattenExtractor
+            and len(policy.observation_space.shape) == 1
+            and policy.device.type == "cpu" and not policy.squash_output):
+        return lambda obs: model.predict(obs, deterministic=True)[0]
+
+    # For this flat float32 input, flattening is a no-op. The deterministic
+    # Gaussian action is its mean, so we can skip constructing the distribution.
+    policy.set_training_mode(False)
+    low, high = policy.action_space.low, policy.action_space.high
+
+    @torch.inference_mode()
+    def predict(obs):
+        features = torch.from_numpy(obs).unsqueeze(0)
+        latent = policy.mlp_extractor.forward_actor(features)
+        return policy.action_net(latent)[0].numpy().clip(low, high)
+
+    return predict
 
 
 def episode(model, env, angle, dy, threshold=0, trace=None):
@@ -26,8 +56,9 @@ def episode(model, env, angle, dy, threshold=0, trace=None):
     obs = env._observe()
     overrides = 0
     first_lap = second_lap = None
+    predict = deterministic_driver(model)
     while True:
-        action, _ = model.predict(obs, deterministic=True)
+        action = predict(obs)
         throttle, steering = map(float, action)
         applied = throttle
         if threshold and car.speed >= threshold and throttle > 0:

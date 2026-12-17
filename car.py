@@ -1,4 +1,5 @@
 import math
+from functools import cached_property
 import pygame
 import numpy as np
 
@@ -26,8 +27,6 @@ class Car:
         self.angle = angle
         self.color = color
         self.speed = 0
-        self.surface = pygame.Surface((CAR_WIDTH, CAR_HEIGHT), pygame.SRCALPHA)
-        self.surface.fill(self.color)
         self.next_checkpoint = 0
         self.laps = 0
         self.lap_time = 0.0
@@ -37,10 +36,14 @@ class Car:
         self.fitness = 0.0
         self.last_lap_time = None
         self.radius = CAR_RADIUS
-        back_rect = pygame.Rect(0, 0, 10, CAR_HEIGHT)
-        pygame.draw.rect(self.surface, (255, 255, 255), back_rect)
 
-
+    @cached_property
+    def surface(self):
+        # Training, evaluation and invisible cars need no Pygame resources.
+        surface = pygame.Surface((CAR_WIDTH, CAR_HEIGHT), pygame.SRCALPHA)
+        surface.fill(self.color)
+        pygame.draw.rect(surface, (255, 255, 255), (0, 0, 10, CAR_HEIGHT))
+        return surface
     def update(self, throttle, steering, dt):
         self.previous_position = (self.x, self.y)
         self.lap_time += dt  # Update lap time
@@ -200,7 +203,8 @@ class Car:
         observation.append(self.speed / MAX_SPEED)
 
         return observation
-    def calculate_fitness(self, checkpoints):
+
+    def calculate_fitness(self, checkpoints, gate_geometry=None):
 
         # Count all completed checkpoints across every lap
         completed = (
@@ -208,19 +212,12 @@ class Car:
             + self.next_checkpoint
         )
 
-        # Retrieve the previous and upcoming checkpoints
-        previous_checkpoint = checkpoints[self.next_checkpoint - 1]
-        next_checkpoint = checkpoints[self.next_checkpoint]
-
-        # Calculate their midpoints
-        previous_midpoint = midpoint(*previous_checkpoint)
-        next_midpoint = midpoint(*next_checkpoint)
-
-        # Calculate distances
-        total_distance = math.dist(
-            previous_midpoint,
-            next_midpoint
-        )
+        if gate_geometry is None:
+            previous = midpoint(*checkpoints[self.next_checkpoint - 1])
+            next_midpoint = midpoint(*checkpoints[self.next_checkpoint])
+            total_distance = math.dist(previous, next_midpoint)
+        else:
+            next_midpoint, total_distance = gate_geometry[self.next_checkpoint]
 
         remaining_distance = math.dist(
             (self.x, self.y),
