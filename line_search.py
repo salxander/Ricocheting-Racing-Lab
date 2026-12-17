@@ -1,4 +1,6 @@
 """Simulate feedback controllers on a map before driving. No benchmark starts as inputs."""
+import math
+
 import numpy as np
 
 from car import Car
@@ -8,10 +10,14 @@ from wall_contact import WallContact
 from line_driver import LineDriver
 
 
-def preview(track, driver, contact):
+def preview(track, driver, contact, *, speed=330, heading=0, lateral=0):
     car = Car(*track.starting_position,track.starting_angle,None)
     # A flying lap following a short acceleration phase.
-    car.speed = 330
+    angle = math.radians(car.angle)
+    car.x += lateral * math.sin(angle)
+    car.y += lateral * math.cos(angle)
+    car.angle += heading
+    car.speed = speed
     solver = WallContact(track)
     hits = 0
     for step in range(1,track.layout.max_steps+1):
@@ -33,7 +39,7 @@ def population(contact):
     return [(600,.85,.85,.2,110,d) for d in (18,21,24,27,30,33)]
 
 
-def evolve(layout, contact, generations=3, verbose=False):
+def evolve(layout, contact, generations=3, verbose=False, *, robust_contact=False):
     track = Track(layout)
     rng = np.random.default_rng(42)
     candidates = population(contact)
@@ -55,4 +61,15 @@ def evolve(layout, contact, generations=3, verbose=False):
             candidates.append(tuple(map(float,child)))
     if not pool:
         raise ValueError(f"No valid plan for {layout.title}")
+    if robust_contact and contact is True:
+        for _, params in pool:
+            driver = LineDriver(layout, params)
+            for speed, heading, lateral in ((290, -3, 7), (290, 3, -7), (410, 0, 0)):
+                result = preview(track, driver, True, speed=speed, heading=heading,
+                                 lateral=lateral)
+                if result is None or result[1] == 0:
+                    break
+            else:
+                return params
+        raise ValueError(f"No contact plan passed all rolling starts on {layout.title}")
     return pool[0][1]

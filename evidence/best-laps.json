@@ -1,0 +1,62 @@
+[
+  {
+    "video": "926-clean-ppo.mp4",
+    "circuit_seed": 926,
+    "heading_offset_deg": 0,
+    "lateral_offset_px": 0,
+    "first_tick": 447,
+    "last_tick": 823,
+    "simulation_hz": 60,
+    "lap_seconds": 6.266666666666667,
+    "impacts": 0,
+    "sha256": "54fd302b7e3ac51d4b0f50ee4d72b3883607c3eb23e5421a29f4463cbab23369"
+  },
+  {
+    "video": "926-contact-ppo.mp4",
+    "circuit_seed": 926,
+    "heading_offset_deg": 0,
+    "lateral_offset_px": 10,
+    "first_tick": 446,
+    "last_tick": 820,
+    "simulation_hz": 60,
+    "lap_seconds": 6.233333333333333,
+    "impacts": 3,
+    "sha256": "d34547dcf6c73a2ef59b78bf56e3cc4479fcec59cf9f6dbd8012f53998ebb712"
+  },
+  {
+    "video": "934-reference.mp4",
+    "circuit_seed": 934,
+    "heading_offset_deg": 0,
+    "lateral_offset_px": 10,
+    "first_tick": 470,
+    "last_tick": 887,
+    "simulation_hz": 60,
+    "lap_seconds": 6.95,
+    "impacts": 0,
+    "sha256": "99d6ce3eca6204f37fe7097f03b9d2bdb2de69c21546be4c3bc2bb561d689e4a"
+  },
+  {
+    "video": "934-clean.mp4",
+    "circuit_seed": 934,
+    "heading_offset_deg": 0,
+    "lateral_offset_px": 0,
+    "first_tick": 806,
+    "last_tick": 1178,
+    "simulation_hz": 60,
+    "lap_seconds": 6.2,
+    "impacts": 0,
+    "sha256": "d0bf2963af74ee0e44e2630e60bd574a70328d1ba1a97fdbf1f54821b9d5378b"
+  },
+  {
+    "video": "934-contact.mp4",
+    "circuit_seed": 934,
+    "heading_offset_deg": 0,
+    "lateral_offset_px": 0,
+    "first_tick": 422,
+    "last_tick": 781,
+    "simulation_hz": 60,
+    "lap_seconds": 5.983333333333333,
+    "impacts": 1,
+    "sha256": "d1b09e915a6129f7553598e2ffd2afba8a4b70693bc5bc17b4817033ddb34ea2"
+  }
+]

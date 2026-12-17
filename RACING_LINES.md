@@ -65,3 +65,17 @@ With recoverable contact disabled and the same saved parameters, the contact pla
 ```sh
 python race_comparison.py --out results/ablation --contact-plans evidence/plans --seeds 920 921 922 923 924 925 926 927
 ```
+
+## Fresh circuits and repeated contact
+
+The unchanged planners were tested on five starts each on circuits 928–935. Both times and the final gate counts ranked strictly in order across all 40 starts. The contact planner used the wall on 37 of those starts. On three starts on 933, it finished without contact. [Fresh circuit results](evidence/planner-fresh.csv)
+
+An optional screening pass tests the contact candidates with three extra rolling starts. The speeds are 290 or 410 px/s, with heading offsets of up to 3 degrees and lateral offsets of up to 7 pixels. It chooses the fastest candidate from the original search that finishes and makes contact in all three additional simulations. It passed all five standing starts on 933, with four to seven impacts per run. [Circuit 933 retest](evidence/rolling-screen-933.csv)
+
+```sh
+python race_comparison.py --out results/fresh --seeds 928 929 930 931 932 933 934 935
+python race_comparison.py --out results/rolling-screen --seeds 933 --robust-contact
+python check_ranking.py results/rolling-screen/runs.csv --seeds 933
+```
+
+The fastest measured planner laps are now on circuit 934. The reference took 6.950 s, the clean planner 6.200 s, and the contact planner 5.983 s with one impact. The best-lap video manifest records the exact starts, simulation ticks and file checksums. [Circuit 926 video manifest](evidence/circuit-926-laps.json) · [Best laps across the recorded comparisons](evidence/best-laps.json)

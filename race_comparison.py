@@ -81,12 +81,12 @@ def compare(drivers, seeds, output):
                     env.close()
 
 
-def plans(directory, mode):
+def plans(directory, mode, *, robust_contact=False):
     from line_search import evolve
     from line_driver import LineDriver
 
     def factory(layout):
-        params = evolve(layout, mode)
+        params = evolve(layout, mode, robust_contact=robust_contact)
         path = Path(directory)/f"{layout.seed}-{mode}.json"
         path.write_text(json.dumps(params))
         return LineDriver(layout, params)
@@ -102,6 +102,8 @@ if __name__ == "__main__":
     modes.add_argument("--ppo", nargs=2, type=Path)
     modes.add_argument("--contact-plans", type=Path,
                        help="Retest saved contact plans under crash rules")
+    modes.add_argument("--robust-contact", action="store_true",
+                       help="Screen contact plans against additional rolling starts")
     args = parser.parse_args()
     drivers = {"Reference": (reference,False)}
     if args.contact_plans:
@@ -119,5 +121,5 @@ if __name__ == "__main__":
             drivers[name] = (lambda layout,driver=controller: driver,contact)
     else:
         for name,mode in (("Clean",False),("Contact",True),("Limit","limit")):
-            drivers[name] = (plans(args.out,mode),mode is True)
+            drivers[name] = (plans(args.out,mode,robust_contact=args.robust_contact),mode is True)
     compare(drivers,args.seeds,args.out)
