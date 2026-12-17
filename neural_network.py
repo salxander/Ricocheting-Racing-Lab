@@ -39,7 +39,7 @@ class NeuralNetwork:
         for weight, bias in zip(self.weights, self.biases):
             activation = np.tanh(activation @ weight.T + bias)
         return activation
-    
+
     def mutate(self, rng, mutation_rate, mutation_strength):
         for parameter in self.weights + self.biases:
             mask_weights = rng.random(parameter.shape) < mutation_rate
@@ -113,7 +113,7 @@ class NeuralNetworkBatch:
 
         self.weights = []
         self.biases = []
-        
+
 
         for i in range(layer_count):
 
@@ -140,7 +140,7 @@ class NeuralNetworkBatch:
             np.tanh(activation, out=activation)
 
         return activation
-    
+
 
 
 

@@ -57,3 +57,11 @@ All five clips use circuit 926. The renderer replays the recorded start and chec
 | Contact planner | 6.067 | 2 |
 | Clean PPO | 6.267 | 0 |
 | Contact PPO | 6.233 | 3 |
+
+## Check whether the selected contact line needs the wall
+
+With recoverable contact disabled and the same saved parameters, the contact planner crashed before completing two laps on all 40 starts. This tests whether the selected lines depend on the wall response. The timing comparison with the stronger clean planner remains a separate check. [Crash-rules retest](evidence/contact-ablation.csv)
+
+```sh
+python race_comparison.py --out results/ablation --contact-plans evidence/plans --seeds 920 921 922 923 924 925 926 927
+```

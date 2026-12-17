@@ -23,7 +23,7 @@ def calculate_returns(rewards, gamma):
     discounted_sum = 0
     for i in range(len(rewards)-1, -1, -1):
         discounted_sum = rewards[i] + gamma * discounted_sum
-        returns[i] =  discounted_sum   
+        returns[i] =  discounted_sum
 
     return returns
 
@@ -57,11 +57,11 @@ def mean_squared_error(predictions, targets):
 
 
 
-    
 
 
 
-    
+
+
 
 import numpy as np
 import math
@@ -176,9 +176,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
-
-
-
-
-

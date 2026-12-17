@@ -41,7 +41,7 @@ class Car:
         self.controls = (throttle, steering)
         self.previous_position = (self.x, self.y)
         self.lap_time += dt  # Update lap time
-        
+
         if throttle > 0:
             self.speed += physics.acceleration * throttle * dt
         elif throttle < 0:
@@ -50,7 +50,7 @@ class Car:
             self.speed -= physics.friction * dt
 
         self.speed = max(0, min(self.speed, physics.max_speed))
-         
+
         # Calculate steering angle and angular velocity
         steering_angle = math.radians(steering * physics.steering)
         if self.speed > 0:
@@ -63,15 +63,15 @@ class Car:
         # Update car angle based on angular velocity
         self.angle += math.degrees(angular_velocity) * dt
 
-        
+
 
         radians = math.radians(self.angle)
         velocity = self.speed * math.cos(radians), self.speed * math.sin(radians)  # polar to cartesian
-        
+
         self.x += velocity[0] * dt
         self.y -= velocity[1] * dt  # Subtract because the y-axis is inverted in Pygame
 
-        
+
 
     def check_checkpoint(self, checkpoints, path=None):
         endpoint_1, endpoint_2 = checkpoints[self.next_checkpoint]
@@ -104,7 +104,7 @@ class Car:
             self.lap_time = 0.0
 
         return True
-        
+
 
     def draw(self, screen):
         rotated_car = pygame.transform.rotate(self.surface, self.angle)
@@ -234,4 +234,3 @@ class Car:
         progress = max(0, min(1, progress))
 
         return 1000 * (completed + progress)
-

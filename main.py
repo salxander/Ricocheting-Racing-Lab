@@ -240,7 +240,7 @@ def draw_game(screen, track, player, population,
     for i, (vehicle, _) in enumerate(population):
         if i % 5 == 0 and vehicle.alive:
             vehicle.draw(screen)
-            
+
     if player is not None:
         player.draw(screen)
         if DEBUG:
@@ -331,7 +331,7 @@ def print_results(population, generation_number):
     print(f"Lowest fitness: {np.min(scores):.2f}")
     print(f"Reached first checkpoint: {reached_checkpoint}")
     print(f"Completed a lap: {completed_lap}")
-    
+
 
     print("\nTOP 10 DRIVERS")
     print("-" * 35)

@@ -98,10 +98,20 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--out",required=True,type=Path)
     parser.add_argument("--seeds",type=int,nargs="+",default=list(range(920,924)))
-    parser.add_argument("--ppo",nargs=2,type=Path)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--ppo", nargs=2, type=Path)
+    modes.add_argument("--contact-plans", type=Path,
+                       help="Retest saved contact plans under crash rules")
     args = parser.parse_args()
     drivers = {"Reference": (reference,False)}
-    if args.ppo:
+    if args.contact_plans:
+        from line_driver import LineDriver
+
+        def without_contact(layout):
+            path = args.contact_plans / f"{layout.seed}-True.json"
+            return LineDriver(layout, json.loads(path.read_text(encoding="utf-8")))
+        drivers = {"Contact plan under crash rules": (without_contact, False)}
+    elif args.ppo:
         from circuit_lab import torch, actor, PPO
         torch.set_num_threads(1)
         for name,model_path,contact in zip(("Clean PPO","Contact PPO"),args.ppo,(False,True)):

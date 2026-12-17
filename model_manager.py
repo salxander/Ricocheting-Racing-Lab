@@ -232,8 +232,3 @@ class ModelManager:
 
         rng.bit_generator.state = state
         return brains, generation
-
-
-
-
-            
