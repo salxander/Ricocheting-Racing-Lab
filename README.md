@@ -1,5 +1,7 @@
 # AI Racing · Two ways to teach a car to drive
 
+**[Record Rush V3.9](RecordRush/)** turns the simulator into a standalone racing game. Set a lap, defend it for 60 seconds and edit the course. [Follow development from V3.0 to V3.9](RecordRush/DEVELOPMENT.md).
+
 At PPO update 90 the car completed two laps, then crashed. One update later it completed three laps and stayed on track for the full 20 seconds. That difference shaped the final benchmark. A driver only passes if it reaches two laps **and** survives until the clock runs out.
 
 This project builds two drivers on a common Python simulator. **Neuroevolution** evaluates 500 neural networks, copies the strongest and mutates their descendants. **Proximal Policy Optimization (PPO)** learns a distribution over actions and estimates future rewards from experience. Both control steering and throttle directly.

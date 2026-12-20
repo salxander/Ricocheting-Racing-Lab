@@ -1,0 +1,29 @@
+"""Shared configuration constants for the AI racing simulation."""
+
+import math
+
+# Display settings
+SCREEN_WIDTH = 1000
+SCREEN_HEIGHT = 700
+FPS = 60
+
+# Simulation settings
+
+# Vehicle settings
+CAR_WIDTH = 40
+CAR_HEIGHT = 20
+MAX_SPEED = 600
+ACCELERATION = 300
+BRAKE_POWER = 500
+FRICTION = 75
+WHEELBASE = 30
+MAX_STEERING_ANGLE = 15
+MAX_LATERAL_ACCELERATION = 1300
+CAR_RADIUS = math.hypot(CAR_WIDTH / 2, CAR_HEIGHT / 2)
+SENSOR_LENGTH = 600
+SENSOR_ANGLES = [180, 150, 120, 90, 60, 30, 0, -30, -60, -90, -120, -150]
+GRASS = (45, 105, 55)
+ASPHALT = (65, 65, 70)
+BOUNDARY = (235, 235, 235)
+FINISH_LINE = (255, 255, 255)
+FIXED_DT = 1 / FPS
